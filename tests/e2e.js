@@ -1,0 +1,356 @@
+// ブラウザでの通しテストとスクリーンショット（node tests/e2e.js）
+// Playwright（インストール済みの Chromium）を使う。playwright install は不要。
+// スクリーン（1366×768）1台と、生徒の端末（360×740）3台を、GAS のモック（tests/gas-mock.js）でつなぐ。
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const { chromium } = require('playwright');
+const { createGas } = require('./gas-mock');
+
+const ROOT = path.join(__dirname, '..');
+const SHOTS = path.join(__dirname, 'screenshots');
+const GAS_URL = 'https://script.google.com/macros/s/MOCK/exec';
+const PIN = '2468';
+fs.mkdirSync(SHOTS, { recursive: true });
+
+function serve() {
+  return new Promise(res => {
+    const types = { '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png' };
+    const srv = http.createServer((req, rsp) => {
+      const p = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+      if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { rsp.writeHead(404); return rsp.end(); }
+      rsp.writeHead(200, { 'Content-Type': types[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(rsp);
+    }).listen(0, () => res(srv));
+  });
+}
+let count = 0;
+const step = async (name, fn) => { await fn(); count++; console.log('  ok', name); };
+
+async function newPage(browser, vp, name, gas, opts = {}) {
+  const ctx = await browser.newContext(Object.assign({ viewport: vp, deviceScaleFactor: 1, hasTouch: vp.width < 800, isMobile: vp.width < 800, locale: 'ja-JP' }, opts));
+  if (gas) {
+    await ctx.route(GAS_URL + '**', async route => {
+      const req = route.request(); let body;
+      if (req.method() === 'POST') body = gas.post(req.postData()); else body = gas.get(Object.fromEntries(new URL(req.url()).searchParams));
+      gas.advance(0.05);
+      await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
+    });
+  }
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.on('pageerror', e => page.errors.push(name + ': ' + e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.text())) page.errors.push(name + ': ' + m.text()); });
+  page.shot = async n => page.screenshot({ path: path.join(SHOTS, `${name}-${n}.png`) });
+  return { ctx, page };
+}
+const until = (page, fn, arg, timeout = 12000) => page.waitForFunction(fn, arg, { timeout });
+const text = (page, sel) => page.textContent(sel);
+
+async function syncedFlow(browser, base) {
+  console.log('[GAS でつなぐ] スクリーン 1366×768 ＋ 生徒 360×740 ×3');
+  const gas = createGas({ pin: PIN });
+  const { page: scr } = await newPage(browser, { width: 1366, height: 768 }, 'screen', gas);
+  const studs = [];
+  for (const [nm, lang] of [['s1', 'ja-JP'], ['s2', 'en-US'], ['s3', 'fr-FR']]) studs.push((await newPage(browser, { width: 360, height: 740 }, nm, gas, { locale: lang })).page);
+  const [A, B, C] = studs;
+
+  await step('スクリーン：GAS の URL 付きで開き、暗証番号とルームを入れるとつながる', async () => {
+    await scr.goto(base + '?gas=' + encodeURIComponent(GAS_URL) + '#/screen/setup');
+    await scr.waitForSelector('#fRoom');
+    await scr.fill('#fRoom', '2a'); await scr.press('#fRoom', 'Tab');
+    await scr.selectOption('#fN', '3');
+    await scr.fill('#fPin', PIN); await scr.press('#fPin', 'Tab');
+    await scr.click('[data-a=ping]');
+    await until(scr, () => /つながりました/.test(document.querySelector('#pingMsg').textContent));
+    await until(scr, () => document.querySelector('#conn').classList.contains('ok'));
+    assert.match(await text(scr, '.roomtag'), /2A/);
+    assert.ok(gas.sheets.get('rooms').data.length >= 2, 'シートに控えがある');
+  });
+  let joinUrl;
+  await step('スクリーン：参加の QR コードと URL（ルームと GAS の URL を含む）', async () => {
+    joinUrl = await text(scr, '#joinurl');
+    assert.match(joinUrl, /room=2A/); assert.match(joinUrl, /gas=/); assert.match(joinUrl, /#\/play$/);
+    assert.ok(await scr.$('.qr svg path'));
+    await scr.shot('1-lobby');
+  });
+  await step('生徒：QR の URL で開き、端末のことばで表示される（en・fr）', async () => {
+    for (const p of studs) await p.goto(joinUrl);
+    await until(A, () => /班を選ぶ/.test(document.body.textContent));
+    await until(B, () => /Choose your team/.test(document.body.textContent));
+    await until(C, () => /Choisis ton équipe/.test(document.body.textContent));
+    await C.shot('1-join');
+  });
+  const join = async (p, unit, seat) => { await p.click(`[data-p=unit][data-v="${unit}"]`); await p.click(`[data-p=seat][data-v="${seat}"]`); await p.click('[data-p=dojoin]'); await p.waitForSelector('.me'); };
+  await step('生徒：班と席を選んで参加。スクリーンに席が出る', async () => {
+    await join(A, 0, 1); await join(B, 1, 2); await join(C, 2, 1);
+    await until(scr, () => /参加 3人/.test(document.querySelector('#pcount').textContent));
+    await until(scr, () => document.querySelectorAll('.units small')[1].textContent.includes('席2'));
+    assert.match(await text(A, '.wait'), /待って/);
+  });
+  await step('同じ席で参加すると、知らせが出る', async () => {
+    const { page: D } = await newPage(browser, { width: 360, height: 740 }, 's4', gas);
+    await D.goto(joinUrl); await until(D, () => !!document.querySelector('[data-p=unit]'));
+    await join(D, 0, 1);
+    assert.match(await text(D, '.ngmsg'), /同じ席/);
+    await D.context().close();
+  });
+
+  /* ---------- ① ito ---------- */
+  await step('①：スクリーンでお題を出すと、生徒の端末に自分の数字（班・席で決まる）が出る', async () => {
+    await scr.click('[data-go=ito]');
+    await scr.waitForSelector('.topic');
+    await until(A, () => !!document.querySelector('#pnum'));
+    await A.click('[data-p=shownum]');
+    const n = await text(A, '#pnum');
+    const expect = await scr.evaluate(() => numOf('class', 1, 0, 1, 0));
+    assert.strictEqual(Number(n), expect);
+    assert.strictEqual(expect, 52, '印刷した数字カード（1回・1班・席1）と同じ');
+    await until(C, () => /Thème/.test(document.body.textContent) && /人生でうれしいこと/.test(document.body.textContent));
+    await A.shot('2-ito'); await C.shot('2-ito');
+    await scr.shot('2-ito');
+  });
+  await step('①：ことばを送る。NG語は断る', async () => {
+    await A.fill('#pWord', 'ばか'); await A.click('[data-p=word]');
+    await until(A, () => /使えないことば/.test(document.querySelector('#toast').textContent));
+    gas.advance(3);
+    await A.fill('#pWord', 'まあまあの晴れ'); await A.click('[data-p=word]');
+    await until(A, () => /送りました/.test(document.body.textContent));
+    await until(scr, () => /ことばを送った人：1人/.test(document.body.textContent));
+  });
+  await step('①：1班を開示 → 生徒が「出す」→ 出した順にスクリーンに並び、得点を確定', async () => {
+    const { page: A2 } = await newPage(browser, { width: 360, height: 740 }, 's1b', gas);
+    await A2.goto(joinUrl); await until(A2, () => !!document.querySelector('[data-p=unit]'));
+    await join(A2, 0, 3);
+    await scr.click('[data-a=irv][data-v="0"]');
+    await until(A, () => !!document.querySelector('[data-p=play]'));
+    await until(B, () => /Another team/.test(document.body.textContent));
+    /* 席3（数字10）→ 席1（数字52）の順に出す＝正しい順 */
+    await until(A2, () => !!document.querySelector('[data-p=play]'));
+    await A2.click('[data-p=play]'); await until(A2, () => /出しました/.test(document.body.textContent));
+    await A.click('[data-p=play]'); await until(A, () => /出しました/.test(document.body.textContent));
+    await until(scr, () => document.querySelectorAll('#seq .card').length === 2);
+    const cards = await scr.$$eval('#seq .card b', els => els.map(e => e.textContent));
+    assert.deepStrictEqual(cards, ['10', '52']);
+    assert.match(await text(scr, '#seq'), /まあまあの晴れ/);
+    await scr.shot('3-ito-reveal'); await A.shot('3-ito-played');
+    await scr.click('[data-a=iok]');
+    await until(scr, () => /① 第1回 1班 ＋15点/.test(document.body.textContent));
+    await until(A, () => /15点/.test(document.querySelector('.me .pill').textContent));
+    await A2.context().close();
+  });
+  await step('①：端末のない人の数字を足せる・やり直しできる', async () => {
+    await scr.click('[data-a=irv][data-v="1"]');
+    await scr.click('#iman summary');
+    await scr.click('[data-a=iman][data-v="1,3"]');
+    await until(scr, () => document.querySelectorAll('#seq .card').length === 1);
+    await scr.click('[data-a=iback]');
+    await until(scr, () => document.querySelectorAll('#seq .card').length === 0);
+  });
+
+  /* ---------- ② ディクシット ---------- */
+  let cardsOnScreen;
+  await step('②：語り手（1班）の端末にだけ「選ぶ」が出る。ほかはヒント待ち', async () => {
+    await scr.click('#tabs a[href="#/screen/dixit"]');
+    await scr.waitForSelector('.hand .pic');
+    cardsOnScreen = await scr.$$eval('.hand .pic img', els => els.map(e => e.getAttribute('src')));
+    await until(A, () => !!document.querySelector('[data-p=pick]'));
+    await until(B, () => /is choosing a picture/.test(document.body.textContent));
+    await until(B, () => document.querySelectorAll('.choose img').length === 6).catch(async e => { console.log(await B.innerHTML('main')); throw e; });
+    const studCards = await B.$$eval('.choose img', els => els.map(e => e.getAttribute('src')));
+    assert.deepStrictEqual(studCards, cardsOnScreen, '同じ6枚');
+    await until(scr, () => /選んでいます/.test(document.body.textContent));
+  });
+  await step('②：語り手が絵を選びヒントを送ると、スクリーンに「選択済み」とヒントが出る（絵は出ない）', async () => {
+    await A.click('[data-p=pick][data-v="2"]');
+    gas.advance(3);   // ことば・ヒントの連投間隔（モックの時計を進める）
+    await A.fill('#pHint', 'ひとりで待つ夜'); await A.click('[data-p=hint]');
+    await until(scr, () => /選択済み/.test(document.body.textContent) && document.querySelector('#hintv').textContent === 'ひとりで待つ夜');
+    await until(B, () => /ひとりで待つ夜/.test(document.body.textContent));
+    assert.strictEqual(await scr.$$eval('.pic.right', e => e.length), 0);
+    await A.shot('4-dx-teller'); await scr.shot('4-dx-tell');
+  });
+  await step('②：答えを受け付ける → 2班は当たり・3班ははずれ。答えた班に ✓', async () => {
+    await scr.click('[data-a=dph][data-v="dx-guess"]');
+    await until(B, () => !!document.querySelector('[data-p=guess]'));
+    await B.click('[data-p=guess][data-v="2"]');
+    await until(C, () => !!document.querySelector('[data-p=guess]'));
+    await C.click('[data-p=guess][data-v="4"]');
+    await until(scr, () => /2／2/.test(document.body.textContent));
+    await C.shot('5-dx-guess'); await scr.shot('5-dx-guess');
+  });
+  await step('②：答え合わせ → 「ちょうどいい」。語り手と当てた班に＋3。生徒の端末にも結果', async () => {
+    await scr.click('[data-a=dph][data-v="dx-reveal"]');
+    await until(scr, () => /ちょうどいい/.test(document.body.textContent));
+    assert.strictEqual(await scr.$$eval('.pic.right', e => e.length), 1);
+    await until(B, () => /Correct!/.test(document.body.textContent));
+    await until(C, () => /Raté/.test(document.body.textContent));
+    await scr.shot('6-dx-reveal'); await B.shot('6-dx-reveal');
+    await scr.click('[data-a=dok]');
+    await until(scr, () => /第1ラウンドの得点を確定/.test(document.querySelector('#ctl').textContent));
+    const sc = await scr.evaluate(() => [0, 1, 2].map(i => Host.score(i)));
+    assert.deepStrictEqual(sc, [18, 3, 0]);
+  });
+  await step('②：次のラウンド → 語り手は2班、生徒の選択は消える', async () => {
+    await scr.click('[data-a=dnext]');
+    await until(B, () => !!document.querySelector('[data-p=pick]'));
+    assert.strictEqual(await B.$$eval('.pic.sel', e => e.length), 0);
+    await until(A, () => /Team 2|2班/.test(document.body.textContent) && !document.querySelector('[data-p=pick]'));
+  });
+  await step('タイマー：スクリーンで始めると生徒の端末にも残り時間', async () => {
+    await scr.selectOption('#tpre', '60');
+    await until(A, () => !!document.querySelector('#ptm'));
+    assert.match(await text(A, '#ptm'), /^[01]:\d\d$/);
+    await scr.click('#tgo');
+  });
+
+  /* ---------- ③ 結果 ---------- */
+  await step('③：下位から発表、最後にまとめのことば（スクリーンの字幕は English）', async () => {
+    await scr.click('#tabs a[href="#/screen/result"]');
+    await scr.click('[data-a=rall]');
+    await until(scr, () => /いちばん伝わったのは/.test(document.body.textContent));
+    assert.match(await text(scr, '.final'), /Words never get across/);
+    await until(C, () => /Résultats/.test(document.body.textContent));
+    await scr.shot('7-result');
+  });
+  await step('スクリーンのことばを English に切り替え', async () => {
+    await scr.click('#tabs a[href="#/screen/setup"]');
+    await scr.waitForSelector('#dset');
+    if (!(await scr.$eval('#dset', d => d.open))) await scr.click('#dset summary');
+    await scr.selectOption('#fLang', 'en'); await scr.selectOption('#fSub', 'fr');
+    await scr.click('#tabs a[href="#/screen/result"]');
+    await until(scr, () => /Best communicators/.test(document.body.textContent));
+  });
+  const errs = [scr, ...studs].flatMap(p => p.errors);
+  assert.deepStrictEqual(errs, [], 'ページのエラーなし');
+  await scr.context().close(); for (const p of studs) await p.context().close();
+}
+
+async function localFlow(browser, base) {
+  console.log('[この端末だけ（GAS なし）] スクリーン 1366×768・タブ2つ');
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, locale: 'ja-JP' });
+  const scr = await ctx.newPage(); scr.errors = []; scr.on('pageerror', e => scr.errors.push(e.message));
+  await step('GAS なしでも、スクリーンだけで手入力で遊べる', async () => {
+    await scr.goto(base + '#/screen/setup');
+    await until(scr, () => /この端末だけ/.test(document.querySelector('#conn').textContent));
+    await scr.click('[data-go=dixit]');
+    await scr.click('#dman summary');
+    await scr.click('[data-a=dans][data-v="0"]');
+    await scr.click('[data-a=dguess][data-v="1,0"]');
+    await scr.click('[data-a=dguess][data-v="2,3"]');
+    await scr.click('[data-a=dph][data-v="dx-reveal"]');
+    await until(scr, () => /ちょうどいい/.test(document.body.textContent));
+  });
+  await step('同じブラウザの別タブ（生徒）とは localStorage でつながる', async () => {
+    const room = await scr.evaluate(() => Host.S.room);
+    const stu = await ctx.newPage(); stu.errors = []; stu.on('pageerror', e => stu.errors.push(e.message));
+    await stu.setViewportSize({ width: 360, height: 740 });
+    await stu.goto(base + '?room=' + room + '#/play');
+    await until(stu, () => !!document.querySelector('[data-p=unit]'));
+    await stu.click('[data-p=unit][data-v="3"]'); await stu.click('[data-p=seat][data-v="1"]'); await stu.click('[data-p=dojoin]');
+    await until(scr, () => /参加 1人/.test(document.querySelector('#pcount').textContent));
+    await until(stu, () => /答え|当たり|はずれ|語り手の絵/.test(document.body.textContent));
+    assert.deepStrictEqual(stu.errors, []);
+  });
+  assert.deepStrictEqual(scr.errors, []);
+  await ctx.close();
+}
+
+async function embedFlow(browser, base) {
+  console.log('[GAS から配信（学校のドメイン内だけに公開）] google.script.run');
+  const gas = createGas({ pin: PIN });
+  const origin = new URL(base).origin + '/';
+  const mk = async (vp, params) => {
+    const ctx = await browser.newContext({ viewport: vp, locale: 'ja-JP' });
+    const page = await ctx.newPage(); page.errors = []; page.on('pageerror', e => page.errors.push(e.message));
+    const reqs = []; page.on('request', r => reqs.push(r.url())); page.reqs = reqs;
+    await page.exposeFunction('__gasApi', json => { gas.advance(0.05); return gas.api(json); });
+    await page.addInitScript(({ origin, params }) => {
+      window.KOTOBA_EMBEDDED = true; window.KOTOBA_BASE = origin; window.KOTOBA_SELF = 'https://script.google.com/a/macros/school.example/s/DEPLOY/exec'; window.KOTOBA_PARAMS = params;
+      const mk = (ok, ng) => ({ withSuccessHandler: f => mk(f, ng), withFailureHandler: f => mk(ok, f), api: json => { window.__gasApi(json).then(r => ok && ok(r), e => ng && ng(e)); } });
+      window.google = { script: { run: mk(null, null) } };
+    }, { origin, params });
+    return page;
+  };
+  const scr = await mk({ width: 1366, height: 768 }, { room: '', view: 'screen', lang: '' });
+  await step('配信ページ：スクリーンは google.script.run でつながり、参加 URL は GAS の URL', async () => {
+    await scr.goto(base.split('#')[0]);
+    await scr.waitForSelector('#fRoom');
+    await scr.fill('#fRoom', '3B'); await scr.press('#fRoom', 'Tab');
+    await scr.fill('#fPin', PIN); await scr.press('#fPin', 'Tab');
+    await until(scr, () => document.querySelector('#conn').classList.contains('ok'));
+    assert.match(await text(scr, '#joinurl'), /^https:\/\/script\.google\.com\/a\/macros\/school\.example\/s\/DEPLOY\/exec\?view=play&room=3B$/);
+    assert.ok(!scr.reqs.some(u => u.includes('script.google.com')), 'fetch で GAS を呼ばない');
+  });
+  const stu = await mk({ width: 360, height: 740 }, { room: '3B', view: 'play', lang: 'fr' });
+  await step('配信ページ：生徒は view=play・room で開き、フランス語で参加できる。絵は教材の置き場所から', async () => {
+    await stu.goto(base.split('#')[0]);
+    await until(stu, () => /Choisis ton équipe/.test(document.body.textContent));
+    await stu.click('[data-p=unit][data-v="0"]'); await stu.click('[data-p=seat][data-v="2"]'); await stu.click('[data-p=dojoin]');
+    await until(scr, () => /参加 1人/.test(document.querySelector('#pcount').textContent));
+    await scr.click('[data-go=dixit]');
+    await until(stu, () => !!document.querySelector('[data-p=pick]'));
+    const src = await stu.$eval('.choose img', e => e.src);
+    assert.ok(src.startsWith(origin + 'assets/cards/'));
+    assert.ok(await stu.$eval('.choose img', e => e.complete && e.naturalWidth > 0));
+    await stu.screenshot({ path: path.join(SHOTS, 'embed-student-fr.png') });
+  });
+  assert.deepStrictEqual([...scr.errors, ...stu.errors], []);
+  await scr.context().close(); await stu.context().close();
+}
+
+async function groupFlow(browser, base) {
+  console.log('[班の中で個人戦] スクリーン（班の端末）1台＋生徒2台');
+  const gas = createGas({ pin: PIN });
+  const { page: scr } = await newPage(browser, { width: 1024, height: 700 }, 'group', gas);
+  await step('個人戦：番号で参加、① は全員が同時に出せて全員に同じ点', async () => {
+    await scr.goto(base + '?gas=' + encodeURIComponent(GAS_URL) + '#/screen/setup');
+    await scr.fill('#fRoom', '2A-1'); await scr.press('#fRoom', 'Tab');
+    await scr.fill('#fPin', PIN); await scr.press('#fPin', 'Tab');
+    await scr.click('[data-a=mode][data-v=group]');
+    await scr.selectOption('#fN', '3');
+    await until(scr, () => document.querySelector('#conn').classList.contains('ok'));
+    const url = await text(scr, '#joinurl');
+    const ps = [];
+    for (let i = 0; i < 2; i++) {
+      const { page } = await newPage(browser, { width: 360, height: 740 }, 'g' + i, gas);
+      await page.goto(url); await until(page, () => /番号を選ぶ/.test(document.body.textContent));
+      assert.strictEqual(await page.$$eval('[data-p=seat]', e => e.length), 0, '席は選ばない');
+      await page.click(`[data-p=unit][data-v="${i}"]`); await page.click('[data-p=dojoin]'); await page.waitForSelector('.me');
+      ps.push(page);
+    }
+    await scr.click('[data-go=ito]');
+    await scr.click('[data-a=irv][data-v="-1"]');
+    const vals = [];
+    for (const p of ps) { await until(p, () => !!document.querySelector('[data-p=play]')); await p.click('[data-p=shownum]'); vals.push(Number(await text(p, '#pnum'))); }
+    /* 小さい順に出す */
+    const order = vals[0] < vals[1] ? [0, 1] : [1, 0];
+    for (const i of order) { await ps[i].click('[data-p=play]'); await until(ps[i], () => /出しました/.test(document.body.textContent)); }
+    await until(scr, () => document.querySelectorAll('#seq .card').length === 2);
+    await scr.click('[data-a=iok]');
+    await until(scr, () => /全員 ＋15点/.test(document.body.textContent));
+    assert.deepStrictEqual(await scr.evaluate(() => [0, 1, 2].map(i => Host.score(i))), [15, 15, 15]);
+    await scr.click('[data-go=dixit]').catch(() => {});
+    await scr.click('#tabs a[href="#/screen/dixit"]');
+    await until(ps[0], () => /あなたが語り手/.test(document.body.textContent));
+    await ps[0].screenshot({ path: path.join(SHOTS, 'group-teller.png') });
+    for (const p of ps) { assert.deepStrictEqual(p.errors, []); await p.context().close(); }
+  });
+  assert.deepStrictEqual(scr.errors, []);
+  await scr.context().close();
+}
+
+(async () => {
+  const srv = await serve();
+  const base = `http://127.0.0.1:${srv.address().port}/index.html`;
+  const browser = await chromium.launch();
+  try {
+    const only = process.env.ONLY || '';
+    if (!only || only === 'sync') await syncedFlow(browser, base);
+    if (!only || only === 'local') await localFlow(browser, base);
+    if (!only || only === 'embed') await embedFlow(browser, base);
+    if (!only || only === 'group') await groupFlow(browser, base);
+    console.log(`e2e.js: ${count} 件 ok（スクリーンショット：tests/screenshots/）`);
+  } finally { await browser.close(); srv.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

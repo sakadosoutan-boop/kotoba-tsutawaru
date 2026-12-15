@@ -1,0 +1,11 @@
+{
+  "name": "kotoba-tsutawaru",
+  "private": true,
+  "description": "ことばは、どこまで伝わる？ ― 教室のスクリーンと生徒の端末をつなぐ、ことばのゲーム（index.html 一枚・ビルド不要）",
+  "scripts": {
+    "test": "node tests/gas.test.js && node tests/e2e.js",
+    "test:gas": "node tests/gas.test.js",
+    "test:e2e": "node tests/e2e.js",
+    "serve": "python3 -m http.server 8000"
+  }
+}
