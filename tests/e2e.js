@@ -47,6 +47,10 @@ async function newPage(browser, vp, name, gas, opts = {}) {
 }
 const until = (page, fn, arg, timeout = 12000) => page.waitForFunction(fn, arg, { timeout });
 const text = (page, sel) => page.textContent(sel);
+/* 設定の引き出しが開いていたら閉じる（開いたままだと後ろの画面は押せない） */
+const closeSet = async page => { if (await page.$('#dset[open]')) await page.click('[data-a=closeset]'); };
+/* 幕間（全画面の演出）が消えるのを待つ */
+const noSplash = page => until(page, () => !document.querySelector('#fx.on'), null, 8000);
 
 async function syncedFlow(browser, base) {
   console.log('[GAS でつなぐ] スクリーン 1366×768 ＋ 生徒 360×740 ×3');
@@ -66,6 +70,7 @@ async function syncedFlow(browser, base) {
     await until(scr, () => /つながりました/.test(document.querySelector('#pingMsg').textContent));
     await until(scr, () => document.querySelector('#conn').classList.contains('ok'));
     assert.match(await text(scr, '.roomtag'), /2A/);
+    await until(scr, () => !document.querySelector('#dset[open]'));   // つながると設定は自動で閉じる
     assert.ok(gas.sheets.get('rooms').data.length >= 2, 'シートに控えがある');
   });
   let joinUrl;
@@ -77,9 +82,9 @@ async function syncedFlow(browser, base) {
   });
   await step('生徒：QR の URL で開き、端末のことばで表示される（en・fr）', async () => {
     for (const p of studs) await p.goto(joinUrl);
-    await until(A, () => /班を選ぶ/.test(document.body.textContent));
-    await until(B, () => /Choose your team/.test(document.body.textContent));
-    await until(C, () => /Choisis ton équipe/.test(document.body.textContent));
+    await until(A, () => /班を選ぶ/.test(document.querySelector('#app').textContent));
+    await until(B, () => /Choose your team/.test(document.querySelector('#app').textContent));
+    await until(C, () => /Choisis ton équipe/.test(document.querySelector('#app').textContent));
     await C.shot('1-join');
   });
   const join = async (p, unit, seat) => { await p.click(`[data-p=unit][data-v="${unit}"]`); await p.click(`[data-p=seat][data-v="${seat}"]`); await p.click('[data-p=dojoin]'); await p.waitForSelector('.me'); };
@@ -92,6 +97,8 @@ async function syncedFlow(browser, base) {
   await step('同じ席で参加すると、知らせが出る', async () => {
     const { page: D } = await newPage(browser, { width: 360, height: 740 }, 's4', gas);
     await D.goto(joinUrl); await until(D, () => !!document.querySelector('[data-p=unit]'));
+    await D.click('[data-p=unit][data-v="0"]');
+    await until(D, () => document.querySelector('[data-p=seat][data-v="1"]').classList.contains('taken'));   // 使用中の席は印がつく
     await join(D, 0, 1);
     assert.match(await text(D, '.ngmsg'), /同じ席/);
     await D.context().close();
@@ -107,7 +114,7 @@ async function syncedFlow(browser, base) {
     const expect = await scr.evaluate(() => numOf('class', 1, 0, 1, 0));
     assert.strictEqual(Number(n), expect);
     assert.strictEqual(expect, 52, '印刷した数字カード（1回・1班・席1）と同じ');
-    await until(C, () => /Thème/.test(document.body.textContent) && /人生でうれしいこと/.test(document.body.textContent));
+    await until(C, () => /Thème/.test(document.querySelector('#app').textContent) && /人生でうれしいこと/.test(document.querySelector('#app').textContent));
     await A.shot('2-ito'); await C.shot('2-ito');
     await scr.shot('2-ito');
   });
@@ -116,8 +123,8 @@ async function syncedFlow(browser, base) {
     await until(A, () => /使えないことば/.test(document.querySelector('#toast').textContent));
     gas.advance(3);
     await A.fill('#pWord', 'まあまあの晴れ'); await A.click('[data-p=word]');
-    await until(A, () => /送りました/.test(document.body.textContent));
-    await until(scr, () => /ことばを送った人：1人/.test(document.body.textContent));
+    await until(A, () => /送りました/.test(document.querySelector('#app').textContent));
+    await until(scr, () => /ことばを送った人：1人/.test(document.querySelector('#app').textContent));
   });
   await step('①：1班を開示 → 生徒が「出す」→ 出した順にスクリーンに並び、得点を確定', async () => {
     const { page: A2 } = await newPage(browser, { width: 360, height: 740 }, 's1b', gas);
@@ -125,18 +132,18 @@ async function syncedFlow(browser, base) {
     await join(A2, 0, 3);
     await scr.click('[data-a=irv][data-v="0"]');
     await until(A, () => !!document.querySelector('[data-p=play]'));
-    await until(B, () => /Another team/.test(document.body.textContent));
+    await until(B, () => /Another team/.test(document.querySelector('#app').textContent));
     /* 席3（数字10）→ 席1（数字52）の順に出す＝正しい順 */
     await until(A2, () => !!document.querySelector('[data-p=play]'));
-    await A2.click('[data-p=play]'); await until(A2, () => /出しました/.test(document.body.textContent));
-    await A.click('[data-p=play]'); await until(A, () => /出しました/.test(document.body.textContent));
+    await A2.click('[data-p=play]'); await until(A2, () => /出しました/.test(document.querySelector('#app').textContent));
+    await A.click('[data-p=play]'); await until(A, () => /出しました/.test(document.querySelector('#app').textContent));
     await until(scr, () => document.querySelectorAll('#seq .card').length === 2);
     const cards = await scr.$$eval('#seq .card b', els => els.map(e => e.textContent));
     assert.deepStrictEqual(cards, ['10', '52']);
     assert.match(await text(scr, '#seq'), /まあまあの晴れ/);
     await scr.shot('3-ito-reveal'); await A.shot('3-ito-played');
     await scr.click('[data-a=iok]');
-    await until(scr, () => /① 第1回 1班 ＋15点/.test(document.body.textContent));
+    await until(scr, () => /① 第1回 1班 ＋15点/.test(document.querySelector('#app').textContent));
     await until(A, () => /15点/.test(document.querySelector('.me .pill').textContent));
     await A2.context().close();
   });
@@ -148,6 +155,21 @@ async function syncedFlow(browser, base) {
     await scr.click('[data-a=iback]');
     await until(scr, () => document.querySelectorAll('#seq .card').length === 0);
   });
+  await step('①：全班いっせいに開示 → 班ごとの列に並ぶ。Space キーで得点を確定し、「次へ」は第2回へ', async () => {
+    await scr.click('#iman summary');
+    await scr.click('[data-a=irv][data-v="-1"]');
+    await until(scr, () => document.querySelectorAll('.lanes .lane').length === 3);
+    for (const p of [A, B]) { await until(p, () => !!document.querySelector('[data-p=play]')); await p.click('[data-p=play]'); }
+    await until(scr, () => [0, 1].every(i => document.querySelectorAll('.lanes .lane')[i].querySelectorAll('.card').length === 1));
+    await until(scr, () => /得点を確定/.test(document.querySelector('#next').textContent));
+    await noSplash(scr);
+    await scr.shot('3b-ito-lanes');
+    await scr.keyboard.press('Space');
+    await until(scr, () => /第2回へ/.test(document.querySelector('#next').textContent));
+    assert.deepStrictEqual(await scr.evaluate(() => Host.S.log.filter(e => /^ito-1-[01]$/.test(e.k)).map(e => e.p)), [15, 15]);
+    await scr.click('[data-a=iok]');   // 得点を更新しても二重にならない
+    assert.deepStrictEqual(await scr.evaluate(() => [Host.score(0), Host.score(1)]), [15, 15]);
+  });
 
   /* ---------- ② ディクシット ---------- */
   let cardsOnScreen;
@@ -156,18 +178,18 @@ async function syncedFlow(browser, base) {
     await scr.waitForSelector('.hand .pic');
     cardsOnScreen = await scr.$$eval('.hand .pic img', els => els.map(e => e.getAttribute('src')));
     await until(A, () => !!document.querySelector('[data-p=pick]'));
-    await until(B, () => /is choosing a picture/.test(document.body.textContent));
+    await until(B, () => /is choosing a picture/.test(document.querySelector('#app').textContent));
     await until(B, () => document.querySelectorAll('.choose img').length === 6).catch(async e => { console.log(await B.innerHTML('main')); throw e; });
     const studCards = await B.$$eval('.choose img', els => els.map(e => e.getAttribute('src')));
     assert.deepStrictEqual(studCards, cardsOnScreen, '同じ6枚');
-    await until(scr, () => /選んでいます/.test(document.body.textContent));
+    await until(scr, () => /選んでいます/.test(document.querySelector('#app').textContent));
   });
   await step('②：語り手が絵を選びヒントを送ると、スクリーンに「選択済み」とヒントが出る（絵は出ない）', async () => {
     await A.click('[data-p=pick][data-v="2"]');
     gas.advance(3);   // ことば・ヒントの連投間隔（モックの時計を進める）
     await A.fill('#pHint', 'ひとりで待つ夜'); await A.click('[data-p=hint]');
-    await until(scr, () => /選択済み/.test(document.body.textContent) && document.querySelector('#hintv').textContent === 'ひとりで待つ夜');
-    await until(B, () => /ひとりで待つ夜/.test(document.body.textContent));
+    await until(scr, () => /選択済み/.test(document.querySelector('#app').textContent) && document.querySelector('#hintv').textContent === 'ひとりで待つ夜');
+    await until(B, () => /ひとりで待つ夜/.test(document.querySelector('#app').textContent));
     assert.strictEqual(await scr.$$eval('.pic.right', e => e.length), 0);
     await A.shot('4-dx-teller'); await scr.shot('4-dx-tell');
   });
@@ -177,26 +199,26 @@ async function syncedFlow(browser, base) {
     await B.click('[data-p=guess][data-v="2"]');
     await until(C, () => !!document.querySelector('[data-p=guess]'));
     await C.click('[data-p=guess][data-v="4"]');
-    await until(scr, () => /2／2/.test(document.body.textContent));
+    await until(scr, () => /2／2/.test(document.querySelector('#app').textContent));
     await C.shot('5-dx-guess'); await scr.shot('5-dx-guess');
   });
   await step('②：答え合わせ → 「ちょうどいい」。語り手と当てた班に＋3。生徒の端末にも結果', async () => {
     await scr.click('[data-a=dph][data-v="dx-reveal"]');
-    await until(scr, () => /ちょうどいい/.test(document.body.textContent));
+    await until(scr, () => /ちょうどいい/.test((document.querySelector('.verdict') || {}).textContent));
     assert.strictEqual(await scr.$$eval('.pic.right', e => e.length), 1);
-    await until(B, () => /Correct!/.test(document.body.textContent));
-    await until(C, () => /Raté/.test(document.body.textContent));
+    await until(B, () => /Correct!/.test(document.querySelector('#app').textContent));
+    await until(C, () => /Raté/.test(document.querySelector('#app').textContent));
     await scr.shot('6-dx-reveal'); await B.shot('6-dx-reveal');
     await scr.click('[data-a=dok]');
     await until(scr, () => /第1ラウンドの得点を確定/.test(document.querySelector('#ctl').textContent));
     const sc = await scr.evaluate(() => [0, 1, 2].map(i => Host.score(i)));
-    assert.deepStrictEqual(sc, [18, 3, 0]);
+    assert.deepStrictEqual(sc, [18, 18, 0]);
   });
   await step('②：次のラウンド → 語り手は2班、生徒の選択は消える', async () => {
     await scr.click('[data-a=dnext]');
     await until(B, () => !!document.querySelector('[data-p=pick]'));
     assert.strictEqual(await B.$$eval('.pic.sel', e => e.length), 0);
-    await until(A, () => /Team 2|2班/.test(document.body.textContent) && !document.querySelector('[data-p=pick]'));
+    await until(A, () => /Team 2|2班/.test(document.querySelector('#app').textContent) && !document.querySelector('[data-p=pick]'));
   });
   await step('タイマー：スクリーンで始めると生徒の端末にも残り時間', async () => {
     await scr.selectOption('#tpre', '60');
@@ -209,18 +231,27 @@ async function syncedFlow(browser, base) {
   await step('③：下位から発表、最後にまとめのことば（スクリーンの字幕は English）', async () => {
     await scr.click('#tabs a[href="#/screen/result"]');
     await scr.click('[data-a=rall]');
-    await until(scr, () => /いちばん伝わったのは/.test(document.body.textContent));
+    await until(scr, () => /いちばん伝わったのは/.test(document.querySelector('#app').textContent));
     assert.match(await text(scr, '.final'), /Words never get across/);
-    await until(C, () => /Résultats/.test(document.body.textContent));
-    await scr.shot('7-result');
+    await until(C, () => /Résultats/.test(document.querySelector('#app').textContent));
+    await scr.shot('7-result'); await C.shot('7-result');
+  });
+  await step('③：ふりかえり（ことばの物差し・ヒント集）に、①のことばと②のヒントが残る', async () => {
+    await scr.click('[data-a=rview][data-v=ruler]');
+    await until(scr, () => /まあまあの晴れ/.test([...document.querySelectorAll('.rw')].map(e => e.textContent).join()));
+    await scr.shot('8-ruler');
+    await scr.click('[data-a=rview][data-v=hints]');
+    await until(scr, () => document.querySelectorAll('.hc').length === 1 && /ひとりで待つ夜/.test(document.querySelector('.hc').textContent));
+    await scr.shot('9-hints');
   });
   await step('スクリーンのことばを English に切り替え', async () => {
     await scr.click('#tabs a[href="#/screen/setup"]');
-    await scr.waitForSelector('#dset');
+    await scr.waitForSelector('#dset summary');
     if (!(await scr.$eval('#dset', d => d.open))) await scr.click('#dset summary');
     await scr.selectOption('#fLang', 'en'); await scr.selectOption('#fSub', 'fr');
+    await closeSet(scr);
     await scr.click('#tabs a[href="#/screen/result"]');
-    await until(scr, () => /Best communicators/.test(document.body.textContent));
+    await until(scr, () => /Best communicators/.test(document.querySelector('#app').textContent));
   });
   const errs = [scr, ...studs].flatMap(p => p.errors);
   assert.deepStrictEqual(errs, [], 'ページのエラーなし');
@@ -234,13 +265,14 @@ async function localFlow(browser, base) {
   await step('GAS なしでも、スクリーンだけで手入力で遊べる', async () => {
     await scr.goto(base + '#/screen/setup');
     await until(scr, () => /この端末だけ/.test(document.querySelector('#conn').textContent));
+    await closeSet(scr);
     await scr.click('[data-go=dixit]');
     await scr.click('#dman summary');
     await scr.click('[data-a=dans][data-v="0"]');
     await scr.click('[data-a=dguess][data-v="1,0"]');
     await scr.click('[data-a=dguess][data-v="2,3"]');
     await scr.click('[data-a=dph][data-v="dx-reveal"]');
-    await until(scr, () => /ちょうどいい/.test(document.body.textContent));
+    await until(scr, () => /ちょうどいい/.test((document.querySelector('.verdict') || {}).textContent));
   });
   await step('同じブラウザの別タブ（生徒）とは localStorage でつながる', async () => {
     const room = await scr.evaluate(() => Host.S.room);
@@ -250,8 +282,17 @@ async function localFlow(browser, base) {
     await until(stu, () => !!document.querySelector('[data-p=unit]'));
     await stu.click('[data-p=unit][data-v="3"]'); await stu.click('[data-p=seat][data-v="1"]'); await stu.click('[data-p=dojoin]');
     await until(scr, () => /参加 1人/.test(document.querySelector('#pcount').textContent));
-    await until(stu, () => /答え|当たり|はずれ|語り手の絵/.test(document.body.textContent));
+    await until(stu, () => /答え|当たり|はずれ|語り手の絵/.test(document.querySelector('#app').textContent));
     assert.deepStrictEqual(stu.errors, []);
+  });
+  await step('「次へ」ボタン（Space）で、得点の確定 → 次のラウンドへと進む', async () => {
+    await noSplash(scr);
+    assert.match(await text(scr, '#next'), /得点を確定/);
+    await scr.keyboard.press('Space');
+    await until(scr, () => /次のラウンドへ/.test(document.querySelector('#next').textContent));
+    assert.deepStrictEqual(await scr.evaluate(() => [Host.score(1), Host.score(2)]), [3, 0]);
+    await scr.click('#next');
+    await until(scr, () => Host.S.dx.n === 2 && Host.S.phase === 'dx-tell');
   });
   assert.deepStrictEqual(scr.errors, []);
   await ctx.close();
@@ -286,9 +327,10 @@ async function embedFlow(browser, base) {
   const stu = await mk({ width: 360, height: 740 }, { room: '3B', view: 'play', lang: 'fr' });
   await step('配信ページ：生徒は view=play・room で開き、フランス語で参加できる。絵は教材の置き場所から', async () => {
     await stu.goto(base.split('#')[0]);
-    await until(stu, () => /Choisis ton équipe/.test(document.body.textContent));
+    await until(stu, () => /Choisis ton équipe/.test(document.querySelector('#app').textContent));
     await stu.click('[data-p=unit][data-v="0"]'); await stu.click('[data-p=seat][data-v="2"]'); await stu.click('[data-p=dojoin]');
     await until(scr, () => /参加 1人/.test(document.querySelector('#pcount').textContent));
+    await closeSet(scr);
     await scr.click('[data-go=dixit]');
     await until(stu, () => !!document.querySelector('[data-p=pick]'));
     const src = await stu.$eval('.choose img', e => e.src);
@@ -315,25 +357,25 @@ async function groupFlow(browser, base) {
     const ps = [];
     for (let i = 0; i < 2; i++) {
       const { page } = await newPage(browser, { width: 360, height: 740 }, 'g' + i, gas);
-      await page.goto(url); await until(page, () => /番号を選ぶ/.test(document.body.textContent));
+      await page.goto(url); await until(page, () => /番号を選ぶ/.test(document.querySelector('#app').textContent));
       assert.strictEqual(await page.$$eval('[data-p=seat]', e => e.length), 0, '席は選ばない');
       await page.click(`[data-p=unit][data-v="${i}"]`); await page.click('[data-p=dojoin]'); await page.waitForSelector('.me');
       ps.push(page);
     }
+    await closeSet(scr);
     await scr.click('[data-go=ito]');
     await scr.click('[data-a=irv][data-v="-1"]');
     const vals = [];
     for (const p of ps) { await until(p, () => !!document.querySelector('[data-p=play]')); await p.click('[data-p=shownum]'); vals.push(Number(await text(p, '#pnum'))); }
     /* 小さい順に出す */
     const order = vals[0] < vals[1] ? [0, 1] : [1, 0];
-    for (const i of order) { await ps[i].click('[data-p=play]'); await until(ps[i], () => /出しました/.test(document.body.textContent)); }
+    for (const i of order) { await ps[i].click('[data-p=play]'); await until(ps[i], () => /出しました/.test(document.querySelector('#app').textContent)); }
     await until(scr, () => document.querySelectorAll('#seq .card').length === 2);
     await scr.click('[data-a=iok]');
-    await until(scr, () => /全員 ＋15点/.test(document.body.textContent));
+    await until(scr, () => /全員 ＋15点/.test(document.querySelector('#app').textContent));
     assert.deepStrictEqual(await scr.evaluate(() => [0, 1, 2].map(i => Host.score(i))), [15, 15, 15]);
-    await scr.click('[data-go=dixit]').catch(() => {});
     await scr.click('#tabs a[href="#/screen/dixit"]');
-    await until(ps[0], () => /あなたが語り手/.test(document.body.textContent));
+    await until(ps[0], () => /あなたが語り手/.test(document.querySelector('#app').textContent));
     await ps[0].screenshot({ path: path.join(SHOTS, 'group-teller.png') });
     for (const p of ps) { assert.deepStrictEqual(p.errors, []); await p.context().close(); }
   });
