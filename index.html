@@ -56,6 +56,9 @@ body.scr{display:flex;flex-direction:column;min-height:100svh}
 @media(max-width:1500px){.scr .bar h1{display:none}}
 .scr .bar{flex-wrap:nowrap;gap:8px 12px}
 @media(max-width:900px){.scr .bar{flex-wrap:wrap}}
+/* タブレットの横向き（1024〜1280px）でも上の帯を1段に収める */
+.roomtag,#pcount,#timer{flex-shrink:0}
+@media(max-width:1280px){.scr .bar{gap:6px 10px}.scr nav{gap:4px}.scr nav a{padding:4px 9px;font-size:13px;min-height:34px}.scr .roomtag small{display:none}.scr #conn{font-size:0;gap:0}.scr #timer b{font-size:28px}}
 .scr nav{display:flex;flex-wrap:wrap;gap:6px}
 .scr nav a{color:var(--cream);text-decoration:none;font-weight:700;padding:6px 12px;border-radius:999px;border:2px solid rgba(246,234,210,.35);min-height:40px;display:flex;align-items:center}
 .scr nav a.cur{background:var(--coral);border-color:var(--coral);color:#fff}
@@ -1226,6 +1229,7 @@ const Host = {
     const L = this.L;
     const msg = { needpin: '設定で暗証番号を入れてください', pin: '暗証番号がちがいます', nopin: 'GAS に TEACHER_PIN が設定されていません', locked: '暗証番号の誤りが多いため、10分間ロック中', blocked: 'GAS につながりません（URL・公開範囲を確認）', timeout: '応答がありません', room: 'ルーム名は英数字16字まで' }[this.err] || this.err;
     el.className = 'conn ' + (this.conn === 'bad' ? 'bad' : this.conn === 'ok' ? 'ok' : 'local');
+    el.title = this.conn === 'bad' ? tr('connBad', L) + (msg ? '：' + msg : '') : this.conn === 'ok' ? tr('conn', L) : tr('connLocal', L);
     el.innerHTML = `<i></i>${this.conn === 'bad' ? esc(tr('connBad', L)) + (msg ? '：' + esc(msg) : '') : this.conn === 'ok' ? esc(tr('conn', L)) : esc(tr('connLocal', L))}`;
     const n = $('#pcount'); if (n) n.textContent = tr('players', L, { n: Object.keys(this.subs).length });
   },
