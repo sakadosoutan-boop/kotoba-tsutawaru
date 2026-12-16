@@ -776,6 +776,11 @@ const PAINT = {
   isle: ['ベックリン「死の島」', 'Böcklin, Isle of the Dead', 'Böcklin, L’Île des morts'],
   mondrian: ['モンドリアン「赤・青・黄のコンポジション」', 'Mondrian, Composition with Red, Blue and Yellow', 'Mondrian, Composition en rouge, bleu et jaune'],
   nocturne: ['ホイッスラー「黒と金色のノクターン―落下する花火」', 'Whistler, Nocturne in Black and Gold – The Falling Rocket', 'Whistler, Nocturne en noir et or – La fusée qui retombe'],
+  ninthwave: ['アイヴァゾフスキー「第九の波」', 'Aivazovsky, The Ninth Wave', 'Aïvazovski, La Neuvième Vague'],
+  kuindzhi: ['クインジ「ドニエプルの月夜」', 'Kuindzhi, Moonlit Night on the Dnieper', 'Kouïndji, Nuit de lune sur le Dniepr'],
+  tiger: ['ルソー「熱帯嵐のなかのトラ（不意打ち！）」', 'Rousseau, Tiger in a Tropical Storm (Surprised!)', 'Rousseau, Tigre dans une tempête tropicale (Surpris !)'],
+  cyclops: ['ルドン「キュクロプス」', 'Redon, The Cyclops', 'Redon, Le Cyclope'],
+  rainyday: ['カイユボット「パリの通り、雨」', 'Caillebotte, Paris Street; Rainy Day', 'Caillebotte, Rue de Paris, temps de pluie'],
 };
 const CARDS = ART.map(id => ({ id, f: id + '.svg', name: null })).concat(Object.keys(PAINT).map(id => ({ id, f: id + '.jpg', name: PAINT[id] })));
 const CMAP = Object.fromEntries(CARDS.map(c => [c.id, c]));
