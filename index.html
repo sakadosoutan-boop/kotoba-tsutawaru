@@ -781,6 +781,7 @@ const PAINT = {
   tiger: ['ルソー「熱帯嵐のなかのトラ（不意打ち！）」', 'Rousseau, Tiger in a Tropical Storm (Surprised!)', 'Rousseau, Tigre dans une tempête tropicale (Surpris !)'],
   cyclops: ['ルドン「キュクロプス」', 'Redon, The Cyclops', 'Redon, Le Cyclope'],
   rainyday: ['カイユボット「パリの通り、雨」', 'Caillebotte, Paris Street; Rainy Day', 'Caillebotte, Rue de Paris, temps de pluie'],
+  wanderer: ['フリードリヒ「雲海の上の旅人」', 'Friedrich, Wanderer above the Sea of Fog', 'Friedrich, Le Voyageur contemplant une mer de nuages'],
 };
 const CARDS = ART.map(id => ({ id, f: id + '.svg', name: null })).concat(Object.keys(PAINT).map(id => ({ id, f: id + '.jpg', name: PAINT[id] })));
 const CMAP = Object.fromEntries(CARDS.map(c => [c.id, c]));
