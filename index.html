@@ -425,13 +425,23 @@ body.shake #app{animation:shake .45s}
 .rw span{min-width:0;overflow-wrap:anywhere}
 .rnone{color:var(--soft);text-align:center;font-weight:700;flex:1}
 .stage.rul h2{font-size:clamp(22px,2.4vw,34px);margin:0}.stage.rul .lead{margin:2px 0 8px;font-size:15px}
-.hcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px}
+.hcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:12px}
 .hc{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;background:#fff;border-radius:18px;padding:10px;box-shadow:0 5px 0 var(--line);animation:stagein .5s backwards;animation-delay:calc(var(--i)*.08s);align-items:center}
 .hc img{width:110px;height:110px;object-fit:cover;border-radius:12px;background:var(--deep)}
 .hk{font-size:13px;color:var(--soft);font-weight:700}
 .hh{font-size:24px;font-weight:900;line-height:1.3;margin:4px 0}
 .vb{display:inline-block;border-radius:999px;padding:1px 12px;color:#fff;font-weight:900;font-size:14px;background:var(--coral)}
 .hc.v-all .vb{background:#c99400}.hc.v-none .vb{background:#2f6fb5}
+.hv{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;border-top:2px dashed var(--line);padding-top:8px}
+.hvc{position:relative;text-align:center;min-width:0}
+.hvc img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--deep);border:3px solid transparent;cursor:zoom-in}
+.hvc.ans img{border-color:#e0a800;box-shadow:0 0 0 2px #fff3c4}
+.hvc.z img{opacity:.55}
+.hvn{position:absolute;top:-6px;right:-4px;min-width:24px;height:24px;border-radius:12px;background:var(--coral);color:#fff;font-size:14px;line-height:24px;font-weight:900;padding:0 5px;box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.hvc.z .hvn{background:#b9b2a6}
+.hvs{position:absolute;top:-8px;left:-4px;font-style:normal;color:#e0a800;font-size:20px;text-shadow:0 1px 0 #fff,0 0 3px #fff}
+.hvc small{display:block;font-size:11px;line-height:1.25;color:var(--soft);font-weight:700;overflow-wrap:anywhere;margin-top:2px}
+.hdate{margin:-4px 0 8px;font-weight:900}.hvl{margin:0 0 8px}
 
 /* はじめの画面 */
 .home .hero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:center;background:linear-gradient(135deg,#2a3961,var(--deep) 60%,#17203a)}
@@ -826,6 +836,7 @@ Object.assign(T, {
   teamPicked: ['班の絵は選ばれています ✓', 'Your team has chosen a picture ✓', 'Votre équipe a choisi une image ✓'],
   teamHint: ['スクリーンのヒント：「{h}」', 'Hint on screen: “{h}”', 'Indice à l’écran : « {h} »'],
   tellerHow: ['しばりを守って、ヒントを考えよう。当てる班が「一部だけ」になるのがねらい', 'Follow the rule. Aim for a hint only some teams get', 'Respecte la contrainte. Vise un indice que seules certaines équipes trouvent'],
+  votesL: ['下の6枚：数字＝その絵を選んだ数　★＝語り手の絵', 'Below: the number = how many picked that picture　★ = the storyteller’s picture', 'En bas : le chiffre = nombre de choix pour l’image　★ = l’image du conteur'],
   noHist: ['まだ記録がありません（得点を確定すると残ります）', 'Nothing recorded yet (scores you confirm are kept here)', 'Rien d’enregistré pour l’instant'],
 });
 
@@ -1288,6 +1299,17 @@ const Arch = {
   del(id) { saveJSON(RKEY, { list: this.all().filter(x => x.id !== id) }); },
   get(id) { return this.all().find(x => x.id === id) || null; },
 };
+/* ヒント集の記録：同じく「新しいゲーム」で消さずに残す。1ラウンド1件（手札6枚・語り手の絵・どの班がどれを選んだか） */
+const HKEY = 'kotoba.hints.v1';
+const HArch = {
+  all() { const a = loadJSON(HKEY); return a && Array.isArray(a.list) ? a.list : []; },
+  put(e) { const l = this.all().filter(x => x.id !== e.id); l.push(e); l.sort((a, b) => a.at - b.at || a.n - b.n); saveJSON(HKEY, { list: l.slice(-600) }); },
+  get(id) { return this.all().find(x => x.id === id) || null; },
+  game(gid) { return this.all().filter(x => x.gid === gid).sort((a, b) => a.n - b.n); },
+  delGame(gid) { saveJSON(HKEY, { list: this.all().filter(x => x.gid !== gid) }); },
+};
+/* 記録の中の班の名前（その時の名前。なければ「班1」など） */
+const unitIn = (e, i, L) => { if (i === 'g') return e.guest || tr('guest', L); const n = ((e.names || [])[i] || '').trim(); return n || tr(e.mode === 'group' ? 'pl' : 'team', L, { n: +i + 1 }); };
 const flatItems = h => [].concat(...Object.values((h && h.items) || {})).sort((a, b) => a.v - b.v || a.u - b.u);
 const ymd = t => { const d = new Date(t); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
 /* 物差しを画像（PNG）にする：blocks = [{ t: 見出し, items: [{v, w, u}] }] */
@@ -1378,6 +1400,7 @@ const Host = {
     if (!S.gid) S.gid = rid();
     /* 前の版で遊んだ記録も、物差しの記録に写しておく */
     Object.keys(S.hist.ito || {}).forEach(r => { if (!Arch.get(S.gid + '-' + r)) this.archive(+r); });
+    Object.keys(S.hist.dx || {}).forEach(n => { if (!HArch.get(S.gid + '-' + n)) this.archiveDx(+n); });
     D.cyc = D.cyc || 1;
     try { S.pin = sessionStorage.getItem('kotoba.pin') || ''; } catch (e) { S.pin = ''; }
     if (this.free) {
@@ -1492,6 +1515,12 @@ const Host = {
     const S = this.S, h = S.hist.ito[r]; if (!h || !flatItems(h).length) return;
     const old = Arch.get(S.gid + '-' + r);
     Arch.put({ id: S.gid + '-' + r, room: S.room, at: old ? old.at : Date.now(), r, tp: h.tp, items: h.items, names: S.names.slice(), mode: S.mode });
+  },
+  /* ヒント集の記録に写す（同じゲーム・同じラウンドは上書き） */
+  archiveDx(n) {
+    const S = this.S, h = S.hist.dx[n]; if (!h || !h.card) return;
+    const id = S.gid + '-' + n, old = HArch.get(id);
+    HArch.put(Object.assign({}, h, { id, gid: S.gid, room: S.room, at: old ? old.at : Date.now(), n, names: S.names.slice(), mode: S.mode, guest: S.guest || '' }));
   },
   allTold() { const D = this.S.dx; return this.order().every(x => D.told[x]); },
   /* 遊ぶゲーム（both／ito／dx）と、②のラウンド数（0＝全班1回ずつ、−k＝全班k回ずつ、k＝kラウンド） */
@@ -1920,21 +1949,38 @@ const Host = {
     return `<label class="lab" for="rsel">記録</label><select id="rsel" style="max-width:22em"><option value=""${S.rsel ? '' : ' selected'}>いまのゲーム</option>${rooms.map(r => `<optgroup label="${esc(r)}">${past.filter(e => e.room === r).slice().reverse().map(opt).join('')}</optgroup>`).join('')}</select>
       <button data-a="rpng" title="ことばの物差しを画像（PNG）で保存">🖼 画像で保存</button>${S.rsel ? `<button data-a="rdel" class="${this.confirmDel ? 'on' : ''}">${this.confirmDel ? 'もう一度押すと消します' : 'この記録を消す'}</button>` : ''}`;
   },
+  /* ヒント集：いまのゲーム、または選んだ記録（クラス・日付ごと）。どの絵に何票入ったかも出す */
+  hintEntries() {
+    const S = this.S;
+    if (S.hsel) { const g = HArch.game(S.hsel); if (g.length) return { src: null, list: g }; S.hsel = ''; }
+    return { src: S, list: Object.keys(S.hist.dx).map(Number).sort((a, b) => a - b).map(n => Object.assign({ n }, S.hist.dx[n])) };
+  },
   v_hints() {
-    const S = this.S, L = this.L, li = LANGS.indexOf(L);
+    const S = this.S, L = this.L, li = LANGS.indexOf(L), { src, list } = this.hintEntries();
     const vt = { just: tr('vJustS', L), all: tr('vAllS', L), none: tr('vNoneS', L) };
-    const ns = Object.keys(S.hist.dx).map(Number).sort((a, b) => a - b), zl = esc(ns.map(n => S.hist.dx[n].card).join(','));
-    const items = ns.map((n, j) => {
-      const h = S.hist.dx[n];
-      return `<div class="hc v-${h.v}" style="--i:${j}"><img src="${esc(cardSrc(h.card))}" alt="${esc(cardName(h.card, L))}" data-zoom="${esc(h.card)}" data-zl="${zl}"><div><div class="hk">${esc(tr('dxRound', L, { n }))}・${this.tn(h.st)}・${esc((RULES[h.rule] || RULES[0])[li])}</div><div class="hh">「${esc(h.hint || '—')}」</div><span class="vb">${esc(vt[h.v] || '')}</span></div></div>`;
+    const zl = esc(list.map(h => h.card).join(','));
+    const items = list.map((h, j) => {
+      const e = src || h, hand = Array.isArray(h.hand) && h.hand.length ? h.hand : null, gs = h.gs || {};
+      const votes = hand ? `<div class="hv">${hand.map((id, k) => { const who = Object.keys(gs).filter(t => gs[t] === k); return `<div class="hvc${k === h.ans ? ' ans' : ''}${who.length ? '' : ' z'}"><img src="${esc(cardSrc(id))}" alt="${esc(cardName(id, L))}" loading="lazy" data-zoom="${esc(id)}" data-zl="${esc(hand.join(','))}"><b class="hvn">${who.length}</b>${k === h.ans ? '<i class="hvs">★</i>' : ''}<small>${who.map(t => esc(unitIn(e, isNaN(t) ? t : +t, L))).join('・')}</small></div>`; }).join('')}</div>` : '';
+      return `<div class="hc v-${h.v}" style="--i:${j}"><img src="${esc(cardSrc(h.card))}" alt="${esc(cardName(h.card, L))}" data-zoom="${esc(h.card)}" data-zl="${zl}"><div><div class="hk">${esc(tr('dxRound', L, { n: h.n }))}・${esc(unitIn(e, h.st, L))}・${esc((RULES[h.rule] || RULES[0])[li])}</div><div class="hh">「${esc(h.hint || '—')}」</div><span class="vb">${esc(vt[h.v] || '')}</span></div>${votes}</div>`;
     }).join('');
-    return `<h2>${this.bi('hintsT')}</h2><p class="lead">${this.bi('hintsD')}</p>${items ? `<div class="hcs">${items}</div>` : `<p class="note">${esc(tr('noHist', L))}</p>`}`;
+    const head = !src && list.length ? `<p class="rdate hdate">${esc(list[0].room)}　${esc(ymd(list[0].at))}</p>` : '';
+    return `<h2>${this.bi('hintsT')}</h2><p class="lead">${this.bi('hintsD')}</p>${head}${items ? `${list.some(h => h.hand) ? `<p class="note hvl">${esc(tr('votesL', L))}</p>` : ''}<div class="hcs">${items}</div>` : `<p class="note">${esc(tr('noHist', L))}</p>`}`;
+  },
+  /* ヒント集の記録を選ぶ：ゲームごと（クラス・日付） */
+  hintsPicker() {
+    const S = this.S, games = {};
+    HArch.all().filter(e => e.gid !== S.gid).forEach(e => { const g = games[e.gid] || (games[e.gid] = { gid: e.gid, room: e.room, at: e.at, k: 0 }); g.k++; g.at = Math.min(g.at, e.at); });
+    const past = Object.values(games).sort((a, b) => b.at - a.at);
+    const rooms = [...new Set(past.map(g => g.room))].sort((a, b) => (a === S.room ? -1 : b === S.room ? 1 : a < b ? -1 : 1));
+    return `<label class="lab" for="hsel">記録</label><select id="hsel" style="max-width:22em"><option value=""${S.hsel ? '' : ' selected'}>いまのゲーム</option>${rooms.map(r => `<optgroup label="${esc(r)}">${past.filter(g => g.room === r).map(g => `<option value="${esc(g.gid)}"${S.hsel === g.gid ? ' selected' : ''}>${esc(ymd(g.at))}（${g.k}ラウンド）</option>`).join('')}</optgroup>`).join('')}</select>
+      ${S.hsel ? `<button data-a="hdel" class="${this.confirmDel ? 'on' : ''}">${this.confirmDel ? 'もう一度押すと消します' : 'この記録を消す'}</button>` : ''}`;
   },
   c_result() {
     const S = this.S, all = S.rank >= S.n, v = S.rview || 'rank';
     return `<button data-a="rnext"${all ? ' disabled' : ''}>${S.rank ? '次を発表' : '発表スタート（下位から）'}</button><button data-a="rall">全部表示</button><button data-a="rhide">隠す</button>
       <span class="lab">見る</span>${[['rank', '順位'], ['ruler', 'ことばの物差し'], ['hints', 'ヒント集']].map(([k, t]) => `<button data-a="rview" data-v="${k}" class="${v === k ? 'on' : ''}">${t}</button>`).join('')}
-      ${v === 'ruler' ? this.rulerPicker() : ''}${v === 'ruler' && !S.rsel && Object.keys(S.hist.ito).length > 1 ? `<span class="lab">回</span>${[0].concat(Object.keys(S.hist.ito).map(Number).sort((a, b) => a - b)).map(r => `<button data-a="rround" data-v="${r}" class="${(S.rround || 0) === r ? 'on' : ''}">${r ? `第${r}回` : '両方'}</button>`).join('')}` : ''}
+      ${v === 'ruler' ? this.rulerPicker() : ''}${v === 'hints' ? this.hintsPicker() : ''}${v === 'ruler' && !S.rsel && Object.keys(S.hist.ito).length > 1 ? `<span class="lab">回</span>${[0].concat(Object.keys(S.hist.ito).map(Number).sort((a, b) => a - b)).map(r => `<button data-a="rround" data-v="${r}" class="${(S.rround || 0) === r ? 'on' : ''}">${r ? `第${r}回` : '両方'}</button>`).join('')}` : ''}
       <span class="lab last">${esc(S.last || '')}</span>${this.nextBtn()}`;
   },
   rankNext() {
@@ -1990,7 +2036,7 @@ const Host = {
   act(a, v) {
     const S = this.S, I = S.ito, D = S.dx, L = this.L;
     if (a !== 'reset') this.confirmReset = false;
-    if (a !== 'rdel') this.confirmDel = false;
+    if (a !== 'rdel' && a !== 'hdel') this.confirmDel = false;
     let fx = null;
     switch (a) {
       case 'next': { if (this.fxBusy) return; const now = Date.now(); if (now - (this.lastNext || 0) < 350) return; this.lastNext = now; const n = this.nx(); if (!n || n.dis) return; if (n.go) { this.go(n.go); return; } this.act(n.a, n.v); return; }
@@ -2035,7 +2081,8 @@ const Host = {
       case 'dans': if (+v < 0) delete D.mans[D.st]; else D.mans[D.st] = +v; this.manOpen = true; break;
       case 'dok': {
         const r = this.dxScore(); if (!r) return; D.told[D.st] = true;
-        S.hist.dx[D.n] = { st: D.st, rule: this.ruleOf(D.st), hint: this.dxHint(), card: this.hand(D.st)[r.ans], v: r.extreme ? (r.right.length ? 'all' : 'none') : 'just' };
+        S.hist.dx[D.n] = { st: D.st, rule: this.ruleOf(D.st), hint: this.dxHint(), card: this.hand(D.st)[r.ans], v: r.extreme ? (r.right.length ? 'all' : 'none') : 'just', hand: this.hand(D.st).slice(), ans: r.ans, gs: Object.assign({}, r.gs) };
+        this.archiveDx(D.n);
         this.commit('dx-' + D.n, r.pts, `② 第${D.n}ラウンドの得点を確定`);
         FX.sfx('good'); r.pts.filter(x => x.p).forEach(x => FX.float($(`.pills [data-u="${x.t}"]`), '+' + x.p, col(x.t)));
         return;
@@ -2053,6 +2100,7 @@ const Host = {
       case 'rround': S.rround = +v; break;
       case 'rpng': { const bl = this.rulerBlocks(); if (!bl.length) { toast('まだ記録がありません'); return; } const e = S.rsel ? Arch.get(S.rsel) : null; savePNG(rulerCanvas(bl.map(b => ({ t: b.t, items: b.items })), tr('rulerT', 'ja'), 'ja'), `kotoba-ruler-${(e ? e.room : S.room)}-${ymd(e ? e.at : Date.now()).replace(/\//g, '')}.png`); return; }
       case 'rdel': if (!S.rsel) return; if (!this.confirmDel) { this.confirmDel = true; safeRender(); return; } Arch.del(S.rsel); S.rsel = ''; this.confirmDel = false; S.last = '物差しの記録を1つ消しました'; break;
+      case 'hdel': if (!S.hsel) return; if (!this.confirmDel) { this.confirmDel = true; safeRender(); return; } HArch.delGame(S.hsel); S.hsel = ''; this.confirmDel = false; S.last = 'ヒント集の記録を1つ消しました'; break;
       case 'undo': this.undo(); return;
       default: return;
     }
@@ -2083,6 +2131,7 @@ const Host = {
       if (el.id === 'tpre') { if (el.value) this.tSet(+el.value); el.value = ''; return; }
       if (el.id === 'fLang') { S.lang = el.value; this.changed(); return; }
       if (el.id === 'rsel') { S.rsel = el.value; this.confirmDel = false; this.changed(); return; }
+      if (el.id === 'hsel') { S.hsel = el.value; this.confirmDel = false; this.changed(); return; }
       if (el.id === 'fSub') { S.sub = el.value; this.changed(); return; }
       if (el.dataset.in === 'n') { S.n = +el.value; this.changed(); return; }
       if (el.dataset.in === 'itoN') { S.itoN = +el.value; this.changed(); return; }

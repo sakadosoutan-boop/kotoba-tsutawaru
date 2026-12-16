@@ -284,6 +284,9 @@ async function syncedFlow(browser, base) {
     await scr.shot('8-ruler');
     await scr.click('[data-a=rview][data-v=hints]');
     await until(scr, () => document.querySelectorAll('.hc').length === 1 && /ひとりで待つ夜/.test(document.querySelector('.hc').textContent));
+    const hv = await scr.evaluate(() => ({ n: document.querySelectorAll('.hc .hvc').length, ans: document.querySelectorAll('.hc .hvc.ans').length, sum: [...document.querySelectorAll('.hc .hvn')].reduce((t, b) => t + +b.textContent, 0), g: Object.keys(Host.S.hist.dx[1].gs).length, arch: HArch.game(Host.S.gid).length }));
+    assert.deepStrictEqual({ n: hv.n, ans: hv.ans, arch: hv.arch }, { n: 6, ans: 1, arch: 1 }, 'ヒント集に手札6枚・語り手の絵・記録');
+    assert.ok(hv.g > 0 && hv.sum === hv.g, 'どの絵に何票：合計が答えた数と同じ ' + JSON.stringify(hv));
     await scr.shot('9-hints');
   });
   await step('スクリーンのことばを English に切り替え', async () => {
@@ -374,6 +377,7 @@ async function localFlow(browser, base) {
     const png = require('fs').readFileSync(await dl.path());
     assert.strictEqual(png.slice(1, 4).toString(), 'PNG'); assert.ok(png.length > 20000, 'PNG の大きさ ' + png.length);
     await scr.click('.pngv button');
+    await scr.evaluate(() => { const h = Host.S.dx.hands[0]; Host.S.hist.dx[1] = { st: 0, rule: 3, hint: 'のこるヒント', card: h[2], v: 'just', hand: h.slice(), ans: 2, gs: { 1: 2, 2: 4 } }; Host.archiveDx(1); });
     await scr.evaluate(() => { Host.act('reset'); Host.act('reset'); Host.S.rview = 'ruler'; Host.changed(); });
     assert.strictEqual(await scr.evaluate(() => Object.keys(Host.S.hist.ito).length), 0);
     const opts = await scr.$$eval('#rsel option', o => o.map(x => x.value).filter(Boolean));
@@ -381,6 +385,16 @@ async function localFlow(browser, base) {
     await scr.selectOption('#rsel', opts[opts.length - 1]);
     await until(scr, () => /切れずに折り返して/.test(document.querySelector('#app').textContent));
     await scr.screenshot({ path: path.join(SHOTS, 'local-8b-ruler-archive.png') });
+    await scr.evaluate(() => { Host.S.rview = 'hints'; Host.changed(); });
+    assert.strictEqual(await scr.evaluate(() => Object.keys(Host.S.hist.dx).length), 0);
+    const hg = await scr.$$eval('#hsel option', o => o.map(x => x.value).filter(Boolean));
+    assert.ok(hg.length >= 1, 'ヒント集の過去の記録が選べる');
+    await scr.selectOption('#hsel', hg[0]);
+    await until(scr, () => /のこるヒント/.test(document.querySelector('#app').textContent) && document.querySelectorAll('.hvc').length === 6);
+    assert.deepStrictEqual(await scr.$$eval('.hvn', b => b.map(x => +x.textContent)), [0, 0, 1, 0, 1, 0]);
+    await scr.screenshot({ path: path.join(SHOTS, 'local-8c-hints-archive.png') });
+    await scr.click('[data-a=hdel]'); await scr.click('[data-a=hdel]');
+    await until(scr, () => !Host.S.hsel && !document.querySelector('[data-a=hdel]'));
   });
   assert.deepStrictEqual(scr.errors, []);
   await ctx.close();
