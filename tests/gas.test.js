@@ -77,7 +77,46 @@ t('ディクシット：答えは guess の場面だけ。語り手は答えら�
   assert.strictEqual(g.post({ action: 'act', room: '2A', client: C, kind: 'guess', value: 4 }).me.g, 4);
   assert.strictEqual(g.post({ action: 'act', room: '2A', client: C, kind: 'guess', value: '' }).me.g, null);
   const h = g.post({ action: 'host', room: '2A', pin: PIN });
-  assert.strictEqual(h.subs[A].p, 4); assert.strictEqual(h.subs[B].g, 2); assert.strictEqual(h.subs[A].h, 'ひとりで待つ');
+  assert.strictEqual(h.teams[0].p, 4); assert.strictEqual(h.teams[1].g, 2); assert.strictEqual(h.teams[0].h, 'ひとりで待つ');
+  assert.strictEqual(h.teams[2], undefined, '取り消した答えは残らない');
+  assert.strictEqual(h.version, '2.0.0');
+});
+t('班で1つ：同じ班の別の端末にも、班の答え・語り手の絵・ヒントが見える（ほかの班には見えない）', () => {
+  const D = 'studentDDDD4';
+  assert.ok(g.post({ action: 'join', room: '2A', client: D, unit: 1, seat: 2 }).ok);
+  assert.strictEqual(g.get({ action: 'state', room: '2A', client: D, u: 1 }).me.g, 2, 'B の答えが D にも');
+  assert.strictEqual(g.get({ action: 'state', room: '2A', client: D }).me.g, 2, '班の番号を送らなくても読める');
+  assert.strictEqual(g.post({ action: 'act', room: '2A', client: D, kind: 'guess', value: 5 }).me.g, 5);
+  assert.strictEqual(g.get({ action: 'state', room: '2A', client: B, u: 1 }).me.g, 5, '班の中で最後に送られたものが班の答え');
+  assert.strictEqual(g.get({ action: 'state', room: '2A', client: B, u: 0 }).me.p, null, 'ほかの班の番号を送っても、語り手の絵は返さない');
+  g.post({ action: 'host', room: '2A', pin: PIN, op: 'reset' });
+  ['A', 'B', 'C'].forEach((k, i) => g.post({ action: 'join', room: '2A', client: [A, B, C][i], unit: i, seat: 1 }));
+});
+t('② の準備（dx-prep）：全部の班が絵とヒントを決められる。答えはまだ受け付けない', () => {
+  g.post({ action: 'host', room: '2A', pin: PIN, pub: JSON.stringify(pub({ phase: 'dx-prep', game: { st: 0 } })) });
+  assert.ok(g.post({ action: 'act', room: '2A', client: B, kind: 'pick', value: 1 }).ok);
+  g.advance(3);
+  assert.ok(g.post({ action: 'act', room: '2A', client: C, kind: 'hint', value: 'しずかな朝' }).ok);
+  assert.strictEqual(g.post({ action: 'act', room: '2A', client: B, kind: 'guess', value: 1 }).error, 'phase');
+  const h = g.post({ action: 'host', room: '2A', pin: PIN });
+  assert.strictEqual(h.teams[1].p, 1); assert.strictEqual(h.teams[2].h, 'しずかな朝');
+  /* ラウンドに入ると、語り手の班だけが直せる */
+  g.post({ action: 'host', room: '2A', pin: PIN, pub: JSON.stringify(pub({ phase: 'dx-guess', game: { st: 1 } })) });
+  assert.strictEqual(g.post({ action: 'act', room: '2A', client: C, kind: 'pick', value: 2 }).error, 'notteller');
+  assert.ok(g.post({ action: 'act', room: '2A', client: B, kind: 'pick', value: 3 }).ok);
+  /* 答えだけ消すと、準備した絵・ヒントは残る */
+  const c = g.post({ action: 'host', room: '2A', pin: PIN, op: 'clear', fields: 'g' });
+  assert.strictEqual(c.teams[1].p, 3); assert.strictEqual(c.teams[2].h, 'しずかな朝');
+  g.post({ action: 'host', room: '2A', pin: PIN, op: 'clear', fields: 'p,h' });
+});
+t('生徒の操作はロックを取らない（混み合っても送れる）', () => {
+  g.post({ action: 'host', room: '2A', pin: PIN, pub: JSON.stringify(pub({ phase: 'dx-guess', game: { st: 0 } })) });
+  g.lockBusy.on = true;
+  try {
+    assert.ok(g.post({ action: 'act', room: '2A', client: B, kind: 'guess', value: 2 }).ok);
+    assert.ok(g.get({ action: 'state', room: '2A', client: B }).ok);
+    assert.ok(g.post({ action: 'host', room: '2A', pin: PIN }).ok, 'スクリーンの読み書き（sync）もロックなし');
+  } finally { g.lockBusy.on = false; }
 });
 t('ことば：30字・NG語・個人情報・連投を断る', () => {
   g.post({ action: 'host', room: '2A', pin: PIN, pub: JSON.stringify(pub({ phase: 'ito-think', game: {} })) });
@@ -109,9 +148,24 @@ t('clear は答えだけ消して参加は残す（fields で項目を選べる�
   h = g.post({ action: 'host', room: '2A', pin: PIN, op: 'reset' });
   assert.deepStrictEqual(h.subs, {});
 });
+t('シートの控えは、変わったときに20秒に1回まで', () => {
+  const sh = g.sheets.get('rooms'), before = sh.data[1][3];
+  g.advance(21);
+  g.post({ action: 'host', room: '2A', pin: PIN, pub: JSON.stringify(pub({ note: 'x1' })) });
+  const t1 = sh.data[1][3];
+  assert.notStrictEqual(String(t1), String(before));
+  g.advance(5);
+  g.post({ action: 'host', room: '2A', pin: PIN, pub: JSON.stringify(pub({ note: 'x2' })) });
+  assert.strictEqual(String(sh.data[1][3]), String(t1), '20秒たつまでは書かない');
+  assert.match(String(sh.data[1][1]), /x1/);
+  g.advance(16);
+  g.post({ action: 'host', room: '2A', pin: PIN });
+  assert.match(String(sh.data[1][1]), /x2/, '20秒たったら、次の読み書きで控えを書く');
+});
 t('キャッシュが消えても、シートの控えから戻る', () => {
   g.post({ action: 'join', room: '2A', client: A, unit: 2, seat: 3 });
   g.post({ action: 'host', room: '2A', pin: PIN, pub: JSON.stringify(pub({ phase: 'lobby', game: {}, note: 'keep' })) });
+  g.advance(21); g.post({ action: 'host', room: '2A', pin: PIN });
   g.cacheStore.clear();
   const s = g.get({ action: 'state', room: '2A', client: A });
   assert.strictEqual(s.pub.note, 'keep'); assert.strictEqual(s.me.u, 2);

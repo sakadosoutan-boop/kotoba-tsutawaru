@@ -15,7 +15,10 @@
  *  - 生徒の端末は pub を数秒おきに読み、自分の操作（参加・答え・語り手の選択・ことば）を送る。
  *  - スクリーンは生徒の操作（subs）を数秒おきに受け取り、得点を計算して pub を更新する。
  *  - 語り手が選んだ絵（pick）は、スクリーン（暗証番号つき）にしか返さない。
- *  - 速さのため、読み書きは CacheService（6時間）で行い、スクリーンが送るたびにシートにも控えを書く。
+ *  - 速さのため、読み書きは CacheService（6時間）で行う。シートの控えは20秒に1回まとめて書く。
+ *  - 生徒の操作（答え・ことば）はロックを取らない：端末ごと・班ごと・項目ごとに別のキーに書くので、
+ *    40人が同時に送っても順番待ちにならない。ロックを取るのは「参加」と「消す」だけ。
+ *  - 班の答え・語り手の絵・ヒントは「班で1つ」（班の中で最後に送られたもの）。班のメンバー全員の端末に同じものが見える。
  *
  * 個人情報は集めない：生徒の名前・メールは保存しない。client は端末ごとのランダムな英数字。
  *
@@ -25,7 +28,7 @@
  *   学校のネットワークで APP_URL が開けないときは、index.html を HTML ファイル「Index」として貼り付ける。
  */
 var APP_URL = 'https://sakadosoutan-boop.github.io/kotoba-tsutawaru/';
-var VERSION = '1.0.0';
+var VERSION = '2.0.0';
 var CFG = {
   CACHE_SEC: 21600,        // CacheService の上限（6時間）
   MAX_PUB: 60000,          // pub の最大バイト数
@@ -34,7 +37,10 @@ var CFG = {
   TEXT_INTERVAL_SEC: 2,    // ことば・ヒントの連投間隔
   PIN_FAIL_LIMIT: 10,
   PIN_LOCK_SEC: 600,
+  MIRROR_SEC: 20,          // シートに控えを書く間隔
 };
+var SUB_FIELDS = ['w', 'pl'];        // 端末ごと：ito のことば・出した時刻
+var TEAM_FIELDS = ['g', 'p', 'h'];   // 班ごと：ディクシットの答え・語り手の絵・ヒント
 var HEADERS = { rooms: ['room', 'pub', 'subs', 'updated'] };
 var NG = ['しね', '死ね', 'ころす', '殺す', 'ころせ', '殺せ', 'きもい', 'きしょい', 'うざい', 'うぜ', 'ばか(?!り|す)', '馬鹿', 'あほ(?!う)', '阿呆', 'ぶす(?!い)', 'くず(?!れ|す|も)', 'きえろ', '消えろ', '死んで', 'ちんこ', 'まんこ', 'うんこ', 'ちんちん', 'おっぱい', 'せっくす', 'sex', 'fuck', 'shit', 'merde', 'putain', 'connard', 'でぶ', 'はげ(?!し|む|ま)'];
 
@@ -145,7 +151,13 @@ function checkText_(text) {
   return t;
 }
 
-/* ---------------- 保存（CacheService ＋ シートの控え） ---------------- */
+/* ---------------- 保存（CacheService ＋ シートの控え） ----------------
+ * pub:ROOM            みんなに見せる状態（スクリーンが送る）
+ * meta:ROOM           { gen, clr: {項目: 消した時刻}, ix: [参加した端末] }（参加・消す：ロックの中で書く）
+ * s:ROOM:端末          { u, s, t, gen, w, tw, pl, tpl }（その端末だけが書く）
+ * t:ROOM:班:項目       { v, t }（班の答え g・語り手の絵 p・ヒント h。最後に書いたものが班の値）
+ * 項目の値は「消した時刻より後に書いたもの」だけが有効。消すときに全員のキーを書きかえずに済む。
+ */
 function sheet_(name) {
   var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(name);
   if (!sh) { sh = ss.insertSheet(name); sh.appendRow(HEADERS[name]); sh.setFrozenRows(1); }
@@ -158,79 +170,146 @@ function withLock_(fn) {
 }
 function cache_() { return CacheService.getScriptCache(); }
 function parse_(s, d) { try { return s ? JSON.parse(s) : d; } catch (err) { return d; } }
-/* ルームの記録：{ pub, ver, subs, sver } */
-function load_(room) {
-  var c = cache_().getAll(['pub:' + room, 'subs:' + room]);
-  var pub = c['pub:' + room], subs = c['subs:' + room];
-  if (pub != null && subs != null) return { pub: parse_(pub, null), subs: parse_(subs, { ver: 0, list: {} }) };
-  /* キャッシュが消えていたらシートの控えから戻す */
+function kPub_(room) { return 'pub:' + room; }
+function kMeta_(room) { return 'meta:' + room; }
+function kSub_(room, cl) { return 's:' + room + ':' + cl; }
+function kTeam_(room, u, f) { return 't:' + room + ':' + u + ':' + f; }
+function newMeta_() { return { gen: 1, clr: {}, ix: [] }; }
+function putJ_(k, v) { cache_().put(k, JSON.stringify(v), CFG.CACHE_SEC); }
+/* 有効な値か：消した時刻より後に書いたもの */
+function live_(t, meta, f) { return t != null && Number(t) > Number((meta.clr || {})[f] || 0); }
+/* 書く時刻：消した時刻より必ず後にする */
+function stamp_(meta, f) { return Math.max(Date.now(), Number((meta.clr || {})[f] || 0) + 1); }
+function nUnits_(pub) { return Math.min(40, ((pub && pub.units) || []).length); }
+
+/* pub と meta を読む。キャッシュが消えていたらシートの控えから戻す */
+function base_(room, more) {
+  var keys = [kPub_(room), kMeta_(room)].concat(more || []);
+  var c = cache_().getAll(keys);
+  if (c[kPub_(room)] == null && c[kMeta_(room)] == null && restore_(room)) c = cache_().getAll(keys);
+  return { pub: parse_(c[kPub_(room)], null), meta: parse_(c[kMeta_(room)], null) || newMeta_(), c: c };
+}
+function restore_(room) {
   var sh = sheet_('rooms'), n = sh.getLastRow();
-  if (n >= 2) {
-    var rows = sh.getRange(2, 1, n - 1, 4).getValues();
-    for (var i = 0; i < rows.length; i++) if (String(rows[i][0]) === room) {
-      var r = { pub: parse_(String(rows[i][1]), null), subs: parse_(String(rows[i][2]), { ver: 0, list: {} }) };
-      putCache_(room, r);
-      return r;
-    }
+  if (n < 2) return false;
+  var rows = sh.getRange(2, 1, n - 1, 3).getValues();
+  for (var i = 0; i < rows.length; i++) if (String(rows[i][0]) === room) {
+    var pub = parse_(String(rows[i][1]), null), st = parse_(String(rows[i][2]), {}) || {}, o = {};
+    if (pub) o[kPub_(room)] = JSON.stringify(pub);
+    o[kMeta_(room)] = JSON.stringify(st.meta || newMeta_());
+    Object.keys(st.s || {}).forEach(function (cl) { o[kSub_(room, cl)] = JSON.stringify(st.s[cl]); });
+    Object.keys(st.t || {}).forEach(function (k) { o['t:' + room + ':' + k] = JSON.stringify(st.t[k]); });
+    cache_().putAll(o, CFG.CACHE_SEC);
+    return true;
   }
-  return { pub: null, subs: { ver: 0, list: {} } };
+  return false;
 }
-function putCache_(room, r) {
+/* 参加している端末と、班の値をまとめて読む（スクリーン用） */
+function readAll_(room, b) {
+  var meta = b.meta, ix = meta.ix || [], nu = nUnits_(b.pub), keys = [];
+  ix.forEach(function (cl) { keys.push(kSub_(room, cl)); });
+  for (var u = 0; u < nu; u++) TEAM_FIELDS.forEach(function (f) { keys.push(kTeam_(room, u, f)); });
+  var c = keys.length ? cache_().getAll(keys) : {}, subs = {}, teams = {}, rawS = {}, rawT = {};
+  ix.forEach(function (cl) {
+    var r = parse_(c[kSub_(room, cl)], null);
+    if (!r || r.gen !== meta.gen) return;
+    rawS[cl] = r;
+    var o = { u: r.u, s: r.s, t: r.t };
+    SUB_FIELDS.forEach(function (f) { if (r[f] != null && live_(r['t' + f], meta, f)) o[f] = r[f]; });
+    subs[cl] = o;
+  });
+  for (var u2 = 0; u2 < nu; u2++) {
+    var tm = {};
+    TEAM_FIELDS.forEach(function (f) {
+      var raw = c[kTeam_(room, u2, f)], r = parse_(raw, null);
+      if (raw != null) rawT[u2 + ':' + f] = r;
+      if (r && live_(r.t, meta, f) && r.v != null) { tm[f] = r.v; tm['t' + f] = r.t; }
+    });
+    if (Object.keys(tm).length) teams[u2] = tm;
+  }
+  return { subs: subs, teams: teams, rawS: rawS, rawT: rawT };
+}
+/* 生徒に返す「自分」：端末の値＋自分の班の値（語り手の絵は自分の班にだけ返す） */
+function mine_(rec, meta, tc) {
+  if (!rec || rec.gen !== meta.gen) return null;
+  var o = { u: rec.u, s: rec.s };
+  SUB_FIELDS.forEach(function (f) { o[f] = rec[f] != null && live_(rec['t' + f], meta, f) ? rec[f] : null; });
+  TEAM_FIELDS.forEach(function (f) { var r = tc && tc[f]; o[f] = r && live_(r.t, meta, f) ? r.v : null; });
+  return o;
+}
+function teamOf_(room, u, c) {
   var o = {};
-  o['pub:' + room] = JSON.stringify(r.pub);
-  o['subs:' + room] = JSON.stringify(r.subs);
-  cache_().putAll(o, CFG.CACHE_SEC);
+  TEAM_FIELDS.forEach(function (f) { o[f] = parse_(c && c[kTeam_(room, u, f)], null); });
+  return o;
 }
-function saveSubs_(room, r) { cache_().put('subs:' + room, JSON.stringify(r.subs), CFG.CACHE_SEC); }
-function mirror_(room, r) {
+/* 変わったかどうかの印（中身から作る。同じ時刻に何度書いても見のがさない） */
+function sig_(meta, all) {
+  var s = JSON.stringify([meta.gen, meta.clr, all.subs, all.teams]), h = 5381;
+  for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) | 0;
+  return meta.gen + '-' + (h >>> 0).toString(36) + '-' + s.length;
+}
+function mirror_(room, b, all) {
   var sh = sheet_('rooms'), n = sh.getLastRow(), row = -1;
   if (n >= 2) {
     var ids = sh.getRange(2, 1, n - 1, 1).getValues();
     for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === room) { row = i + 2; break; }
   }
-  var vals = [[room, JSON.stringify(r.pub), JSON.stringify(r.subs), new Date()]];
+  var st = { meta: b.meta, s: all.rawS, t: all.rawT };
+  var vals = [[room, JSON.stringify(b.pub), JSON.stringify(st), new Date()]];
   if (row < 0) sh.appendRow(vals[0]); else sh.getRange(row, 1, 1, 4).setValues(vals);
-}
-/* 生徒に返してよい pub（語り手の選んだ絵などは、もともと pub に入れない） */
-function mine_(r, cl) {
-  var s = r.subs.list[cl];
-  return s ? { u: s.u, s: s.s, g: s.g, p: s.p, w: s.w, h: s.h, pl: s.pl } : null;
+  cache_().put('mt:' + room, '1', CFG.MIRROR_SEC);
+  cache_().remove('md:' + room);
 }
 
-/* ---------------- 生徒：状態を読む ---------------- */
+/* ---------------- 生徒：状態を読む（ロックなし） ---------------- */
 function state_(p) {
-  var room = room_(p), r = load_(room);
+  var room = room_(p);
   var cl = /^[A-Za-z0-9]{8,40}$/.test(String(p.client || '')) ? String(p.client) : '';
-  var ver = r.pub ? Number(r.pub.ver || 0) : 0;
-  var res = { ok: true, ver: ver, me: cl ? mine_(r, cl) : null, time: Date.now() };
-  if (String(p.v || '') !== String(ver)) res.pub = r.pub;
+  var hint = /^\d{1,2}$/.test(String(p.u == null ? '' : p.u)) ? Number(p.u) : null;
+  var more = [];
+  if (cl) more.push(kSub_(room, cl));
+  if (cl && hint != null) TEAM_FIELDS.forEach(function (f) { more.push(kTeam_(room, hint, f)); });
+  var b = base_(room, more), me = null;
+  if (cl) {
+    var rec = parse_(b.c[kSub_(room, cl)], null), c = b.c;
+    if (rec && rec.gen === b.meta.gen && rec.u !== hint) c = cache_().getAll(TEAM_FIELDS.map(function (f) { return kTeam_(room, rec.u, f); }));
+    me = rec ? mine_(rec, b.meta, teamOf_(room, rec ? rec.u : 0, c)) : null;
+  }
+  var ver = b.pub ? Number(b.pub.ver || 0) : 0;
+  var res = { ok: true, ver: ver, me: me, time: Date.now() };
+  if (String(p.v || '') !== String(ver)) res.pub = b.pub;
   else res.same = true;
   return res;
 }
 
-/* ---------------- 生徒：参加（班・席を選ぶ） ---------------- */
+/* ---------------- 生徒：参加（班・席を選ぶ）。席の重なりを見るのでロックの中 ---------------- */
 function join_(p) {
   var room = room_(p), cl = client_(p);
   return withLock_(function () {
-    var r = load_(room);
-    if (!r.pub) fail_('noroom');
-    var units = (r.pub.units || []).length;
+    var b = base_(room);
+    if (!b.pub) fail_('noroom');
+    var meta = b.meta, units = nUnits_(b.pub);
     var u = int_(p.unit, 0, Math.max(0, units - 1)), s = int_(p.seat, 1, 12);
-    var list = r.subs.list;
-    if (!list[cl] && Object.keys(list).length >= CFG.MAX_CLIENTS) fail_('full');
-    var taken = false;
-    Object.keys(list).forEach(function (k) { if (k !== cl && list[k].u === u && list[k].s === s) taken = true; });
-    var old = list[cl] || {};
-    list[cl] = { u: u, s: s, t: Date.now() };
-    if (old.u === u) { ['g', 'p', 'w', 'h', 'pl'].forEach(function (k) { if (old[k] != null) list[cl][k] = old[k]; }); }
-    r.subs.ver = Number(r.subs.ver || 0) + 1;
-    saveSubs_(room, r);
-    return { ok: true, taken: taken, me: mine_(r, cl) };
+    var ix = meta.ix || (meta.ix = []);
+    if (ix.indexOf(cl) < 0 && ix.length >= CFG.MAX_CLIENTS) fail_('full');
+    var c = ix.length ? cache_().getAll(ix.map(function (k) { return kSub_(room, k); })) : {}, taken = false, old = null;
+    ix.forEach(function (k) {
+      var r = parse_(c[kSub_(room, k)], null);
+      if (!r || r.gen !== meta.gen) return;
+      if (k === cl) old = r; else if (r.u === u && r.s === s) taken = true;
+    });
+    var rec = { u: u, s: s, t: Date.now(), gen: meta.gen };
+    if (old && old.u === u) SUB_FIELDS.forEach(function (f) { if (old[f] != null) { rec[f] = old[f]; rec['t' + f] = old['t' + f]; } });
+    putJ_(kSub_(room, cl), rec);
+    if (ix.indexOf(cl) < 0) { ix.push(cl); putJ_(kMeta_(room), meta); }
+    cache_().put('md:' + room, '1', CFG.CACHE_SEC);
+    var tc = cache_().getAll(TEAM_FIELDS.map(function (f) { return kTeam_(room, u, f); }));
+    return { ok: true, taken: taken, me: mine_(rec, meta, teamOf_(room, u, tc)) };
   });
 }
 
-/* ---------------- 生徒：操作 ---------------- */
-/* kind: guess（ディクシットの答え）／pick（語り手の選択）／hint（語り手のヒント）／word（itoのことば）／play（itoで数字を出す）／unplay */
+/* ---------------- 生徒：操作（ロックなし。自分のキー・自分の班のキーにだけ書く） ---------------- */
+/* kind: guess（ディクシットの班の答え）／pick（語り手の絵）／hint（語り手のヒント）／word（itoのことば）／play（itoで数字を出す）／unplay */
 function act_(p) {
   var room = room_(p), cl = client_(p), kind = String(p.kind || '');
   var text = null;
@@ -238,50 +317,53 @@ function act_(p) {
     text = String(p.value == null ? '' : p.value).trim() ? checkText_(p.value) : '';
     if (cache_().get('rl:' + cl)) fail_('rate');
   }
-  return withLock_(function () {
-    var r = load_(room), pub = r.pub;
-    if (!pub) fail_('noroom');
-    var me = r.subs.list[cl];
-    if (!me) fail_('join');
-    var ph = String(pub.phase || ''), g = pub.game || {};
-    switch (kind) {
-      case 'guess':
-        if (ph !== 'dx-guess') fail_('phase');
-        if (g.st === me.u) fail_('teller');
-        me.g = p.value === '' || p.value == null ? null : int_(p.value, 0, 5);
-        break;
-      case 'pick':
-        if (ph !== 'dx-tell' && ph !== 'dx-guess') fail_('phase');
-        if (g.st !== me.u) fail_('notteller');
-        me.p = int_(p.value, 0, 5);
-        break;
-      case 'hint':
-        if (ph !== 'dx-tell' && ph !== 'dx-guess') fail_('phase');
-        if (g.st !== me.u) fail_('notteller');
-        me.h = text;
-        cache_().put('rl:' + cl, '1', CFG.TEXT_INTERVAL_SEC);
-        break;
-      case 'word':
-        if (ph.indexOf('ito') !== 0) fail_('phase');
-        me.w = text;
-        cache_().put('rl:' + cl, '1', CFG.TEXT_INTERVAL_SEC);
-        break;
-      case 'play':
-        if (ph !== 'ito-reveal') fail_('phase');
-        if (g.rv !== -1 && g.rv !== me.u) fail_('notyou');
-        if (!me.pl) me.pl = Date.now();
-        break;
-      case 'unplay':
-        if (ph !== 'ito-reveal') fail_('phase');
-        me.pl = null;
-        break;
-      default: fail_('kind');
-    }
-    me.t = Date.now();
-    r.subs.ver = Number(r.subs.ver || 0) + 1;
-    saveSubs_(room, r);
-    return { ok: true, me: mine_(r, cl) };
-  });
+  var b = base_(room, [kSub_(room, cl)]), pub = b.pub, meta = b.meta;
+  if (!pub) fail_('noroom');
+  var me = parse_(b.c[kSub_(room, cl)], null);
+  if (!me || me.gen !== meta.gen) fail_('join');
+  var ph = String(pub.phase || ''), g = pub.game || {};
+  /* 語り手の準備：② の準備（dx-prep）は全部の班、答えの場面では語り手の班だけ */
+  var canTell = ph === 'dx-prep' || ((ph === 'dx-tell' || ph === 'dx-guess') && g.st === me.u);
+  var team = null;
+  switch (kind) {
+    case 'guess':
+      if (ph !== 'dx-guess') fail_('phase');
+      if (g.st === me.u) fail_('teller');
+      team = { f: 'g', v: p.value === '' || p.value == null ? null : int_(p.value, 0, 5) };
+      break;
+    case 'pick':
+      if (ph !== 'dx-prep' && ph !== 'dx-tell' && ph !== 'dx-guess') fail_('phase');
+      if (!canTell) fail_('notteller');
+      team = { f: 'p', v: int_(p.value, 0, 5) };
+      break;
+    case 'hint':
+      if (ph !== 'dx-prep' && ph !== 'dx-tell' && ph !== 'dx-guess') fail_('phase');
+      if (!canTell) fail_('notteller');
+      team = { f: 'h', v: text };
+      cache_().put('rl:' + cl, '1', CFG.TEXT_INTERVAL_SEC);
+      break;
+    case 'word':
+      if (ph.indexOf('ito') !== 0) fail_('phase');
+      me.w = text; me.tw = stamp_(meta, 'w');
+      cache_().put('rl:' + cl, '1', CFG.TEXT_INTERVAL_SEC);
+      break;
+    case 'play':
+      if (ph !== 'ito-reveal') fail_('phase');
+      if (g.rv !== -1 && g.rv !== me.u) fail_('notyou');
+      if (!(me.pl && live_(me.tpl, meta, 'pl'))) { me.pl = Date.now(); me.tpl = stamp_(meta, 'pl'); }
+      break;
+    case 'unplay':
+      if (ph !== 'ito-reveal') fail_('phase');
+      me.pl = null; me.tpl = stamp_(meta, 'pl');
+      break;
+    default: fail_('kind');
+  }
+  me.t = Date.now();
+  putJ_(kSub_(room, cl), me);
+  var tk = TEAM_FIELDS.map(function (f) { return kTeam_(room, me.u, f); }), tc = cache_().getAll(tk);
+  if (team) { var tv = { v: team.v, t: stamp_(meta, team.f) }; putJ_(kTeam_(room, me.u, team.f), tv); tc[kTeam_(room, me.u, team.f)] = JSON.stringify(tv); }
+  cache_().put('md:' + room, '1', CFG.CACHE_SEC);
+  return { ok: true, me: mine_(me, meta, teamOf_(room, me.u, tc)) };
 }
 
 /* ---------------- スクリーン（先生）：暗証番号つき ---------------- */
@@ -298,25 +380,30 @@ function host_(p) {
   if (pubText != null && pubText.length > CFG.MAX_PUB) fail_('large');
   var pub = pubText != null ? parse_(pubText, null) : null;
   if (pubText != null && (!pub || typeof pub !== 'object')) fail_('badpub');
-  return withLock_(function () {
-    var r = load_(room), changed = false;
-    if (op === 'clear' || op === 'reset') {
-      if (op === 'reset') r.subs.list = {};
-      else {
-        /* fields を指定すると、その項目だけ消す（例：'pl' で ito の「出した」だけをやり直す） */
-        var fields = String(p.fields || 'g,p,w,h,pl').split(',').filter(function (f) { return ['g', 'p', 'w', 'h', 'pl'].indexOf(f) >= 0; });
-        Object.keys(r.subs.list).forEach(function (k) { var s = r.subs.list[k]; fields.forEach(function (f) { delete s[f]; }); });
-      }
-      r.subs.ver = Number(r.subs.ver || 0) + 1; changed = true;
-    }
-    if (pub) {
-      pub.ver = Number((r.pub && r.pub.ver) || 0) + 1;
-      pub.at = Date.now();
-      r.pub = pub; changed = true;
-    }
-    if (changed) { putCache_(room, r); mirror_(room, r); }
-    var res = { ok: true, ver: r.pub ? r.pub.ver : 0, sver: Number(r.subs.ver || 0), time: Date.now() };
-    if (String(p.since || '') !== String(res.sver)) res.subs = r.subs.list;
-    return res;
-  });
+  var b, force = false;
+  if (op === 'clear' || op === 'reset') {
+    /* 参加と同時に書きかえないよう、ここだけロック */
+    b = withLock_(function () {
+      var bb = base_(room), meta = bb.meta, all = SUB_FIELDS.concat(TEAM_FIELDS);
+      var fields = op === 'reset' ? all : String(p.fields || 'g,p,w,h,pl').split(',').filter(function (f) { return all.indexOf(f) >= 0; });
+      meta.clr = meta.clr || {};
+      fields.forEach(function (f) { meta.clr[f] = Math.max(Date.now(), Number(meta.clr[f] || 0) + 1); });
+      if (op === 'reset') { meta.gen = Number(meta.gen || 1) + 1; meta.ix = []; }
+      putJ_(kMeta_(room), meta);
+      return bb;
+    });
+    force = true;
+  } else b = base_(room);
+  if (pub) {
+    pub.ver = Number((b.pub && b.pub.ver) || 0) + 1;
+    pub.at = Date.now();
+    b.pub = pub; putJ_(kPub_(room), pub);
+    cache_().put('md:' + room, '1', CFG.CACHE_SEC);
+  }
+  var all = readAll_(room, b), sv = sig_(b.meta, all);
+  /* シートの控え：変わったときに、20秒に1回まで */
+  if (force || (cache_().get('md:' + room) && !cache_().get('mt:' + room))) { try { mirror_(room, b, all); } catch (err) { console.error(err); } }
+  var res = { ok: true, version: VERSION, ver: b.pub ? b.pub.ver : 0, sver: sv, time: Date.now() };
+  if (String(p.since || '') !== sv) { res.subs = all.subs; res.teams = all.teams; }
+  return res;
 }

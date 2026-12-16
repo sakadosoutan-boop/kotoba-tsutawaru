@@ -162,10 +162,24 @@ table{border-collapse:collapse;width:100%}
 td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 .scroll{overflow-x:auto}
 .msg{font-weight:700;color:var(--ng)}
-#zoom{position:fixed;inset:0;background:rgba(7,11,24,.92);display:none;place-items:center;z-index:9;padding:3vh}
-#zoom.on{display:grid}
-#zoom img{max-width:100%;max-height:88vh;border-radius:12px}
-#zoom p{color:var(--cream);text-align:center;margin:8px 0 0;font-weight:700}
+/* 拡大：横にスワイプ（←→・‹ ›）して、同じ手札の次の絵へ */
+#zoom{position:fixed;inset:0;background:rgba(7,11,24,.94);display:none;z-index:9;flex-direction:column;justify-content:center;touch-action:pan-x}
+#zoom.on{display:flex;animation:fadein .2s}
+.zs{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;width:100%;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.zs::-webkit-scrollbar{display:none}
+.zs figure{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;margin:0;display:grid;place-items:center;padding:0 max(8px,7vw);box-sizing:border-box}
+.zs img{max-width:100%;max-height:min(80vh,calc(100svh - 120px));border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.5);user-select:none;-webkit-user-drag:none}
+#zcap{color:var(--cream);text-align:center;margin:10px 0 0;font-weight:700;min-height:1.6em}
+#zcap b{background:var(--coral);color:#fff;border-radius:999px;padding:1px 10px;margin-right:8px}
+.zdots{display:flex;justify-content:center;gap:7px;margin-top:8px}
+.zdots i{width:8px;height:8px;border-radius:50%;background:rgba(246,234,210,.3);transition:all .25s}
+.zdots i.on{background:var(--gold);width:22px;border-radius:5px}
+.zb2,.zx{position:absolute;background:rgba(246,234,210,.12);color:var(--cream);border:2px solid rgba(246,234,210,.35);border-radius:999px;font-size:30px;line-height:1;width:52px;height:52px;min-height:0;padding:0;display:grid;place-items:center}
+.zb2{top:50%;transform:translateY(-50%)}.zp{left:max(6px,1.5vw)}.zn{right:max(6px,1.5vw)}
+.zx{top:max(10px,env(safe-area-inset-top));right:max(10px,1.5vw);font-size:22px;width:46px;height:46px}
+.zb2:disabled{opacity:.15}
+@media(hover:none){.zb2{display:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
 
 /* ---------- 生徒の端末 ---------- */
 body.ply{background:var(--bg)}
@@ -346,6 +360,22 @@ body.shake #app{animation:shake .45s}
 .gains{display:flex;flex-wrap:wrap;gap:6px}
 .gains span{background:var(--c);color:#fff;border-radius:999px;padding:2px 14px;font-weight:900;font-size:20px;animation:pop .45s cubic-bezier(.2,1.6,.4,1) backwards;animation-delay:calc(.9s + var(--i,0)*.12s)}
 .note2{font-size:15px;color:var(--soft)}
+/* ② 準備：班ごとの手札と進み具合 */
+.meter.big{height:44px;font-size:21px;margin:6px 0 12px}
+.preps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.preps.n2,.preps.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.preps.n7,.preps.n8{grid-template-columns:repeat(4,minmax(0,1fr))}
+.prep{position:relative;background:#fff;border:4px solid var(--c);border-radius:18px;padding:8px 10px 10px;box-shadow:0 5px 0 var(--line);animation:deal .5s cubic-bezier(.2,1.2,.4,1) both;transition:transform .3s}
+.prep.ok{background:color-mix(in srgb,var(--c) 10%,#fff);transform:translateY(-2px)}
+.prep .ph{display:flex;align-items:center;gap:6px;font-weight:900;font-size:18px}
+.prep .st{font-size:14px;border:2px solid var(--line);border-radius:999px;padding:0 8px;color:var(--soft)}
+.prep .st.on{border-color:var(--ok);background:var(--ok);color:#fff;animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
+.prep .pr{font-size:13px;color:var(--soft);font-weight:700;margin:2px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumbs6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.thumbs6 img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;cursor:zoom-in;display:block}
+.okstamp{position:absolute;right:10px;bottom:10px;background:var(--coral);color:#fff;font-weight:900;padding:4px 12px;border-radius:10px;transform:rotate(-6deg);box-shadow:0 3px 0 rgba(0,0,0,.2);animation:stampin .45s cubic-bezier(.2,1.6,.4,1)}
+.warnbar{background:var(--ng);color:#fff;font-weight:900;padding:8px 16px;text-align:center}
+.okmsg.big{font-size:20px;text-align:center}
 
 /* ③ 結果・ふりかえり */
 .rk{grid-template-columns:90px minmax(0,1fr) 120px}
@@ -374,8 +404,20 @@ body.shake #app{animation:shake .45s}
 .rax .line{position:absolute;left:0;right:0;height:8px;border-radius:4px;background:linear-gradient(90deg,#7fc8c6,var(--gold),var(--coral))}
 .rax .tk{position:absolute;transform:translateX(-50%);font-size:12px;font-weight:900;color:var(--soft)}
 .rax .rd{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--c);border:2px solid #fff;transform:translate(-50%,-2px)}
-.rw{position:absolute;transform:translateX(-50%);white-space:nowrap;background:#fff;border:3px solid var(--c);border-radius:12px;padding:1px 10px;font-weight:900;font-size:16px;animation:pop .5s cubic-bezier(.2,1.6,.4,1) backwards;animation-delay:calc(var(--i)*.06s)}
-.rw b{color:var(--c);margin-right:6px}
+.rt .rn{margin-left:10px;font-size:13px;background:var(--line);border-radius:999px;padding:1px 9px;vertical-align:middle}
+.rax2{position:relative;height:30px;margin:2px 8px 6px}
+.rax2 .line{position:absolute;left:0;right:0;top:6px;height:8px;border-radius:4px;background:linear-gradient(90deg,#7fc8c6,#a8cf8e,#e9c24e,#ef9c5c,#e46f55)}
+.rax2 .rd{position:absolute;top:4px;width:12px;height:12px;border-radius:50%;background:var(--c);border:2px solid #fff;transform:translateX(-50%);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.rax2 .tk{position:absolute;top:16px;transform:translateX(-50%);font-size:11px;font-weight:900;color:var(--soft)}
+.rcols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding-bottom:10px}
+.rcol{display:flex;flex-wrap:wrap;align-content:flex-start;gap:5px;background:color-mix(in srgb,var(--b) 12%,#fff);border-radius:12px;padding:0 6px 8px;min-width:0}
+.rhead{flex:0 0 calc(100% + 12px);background:var(--b);color:#fff;font-weight:900;font-size:14px;text-align:center;border-radius:12px 12px 6px 6px;margin:0 -6px 2px;padding:3px 4px;text-shadow:0 1px 1px rgba(0,0,0,.2)}
+.rhead small{margin-left:6px;font-size:11px;opacity:.95}
+.rw{flex:1 1 auto;max-width:100%;display:flex;align-items:baseline;gap:5px;background:#fff;border:3px solid var(--c);border-radius:10px;padding:2px 8px;font-weight:900;font-size:clamp(13px,1.15vw,17px);line-height:1.3;animation:pop .5s cubic-bezier(.2,1.6,.4,1) backwards;animation-delay:calc(var(--i)*.03s);min-width:0}
+.rw b{color:var(--c);flex:0 0 auto;font-variant-numeric:tabular-nums;min-width:1.4em;text-align:right}
+.rw span{min-width:0;overflow-wrap:anywhere}
+.rnone{color:var(--soft);text-align:center;font-weight:700;flex:1}
+.stage.rul h2{font-size:clamp(22px,2.4vw,34px);margin:0}.stage.rul .lead{margin:2px 0 8px;font-size:15px}
 .hcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px}
 .hc{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;background:#fff;border-radius:18px;padding:10px;box-shadow:0 5px 0 var(--line);animation:stagein .5s backwards;animation-delay:calc(var(--i)*.08s);align-items:center}
 .hc img{width:110px;height:110px;object-fit:cover;border-radius:12px;background:var(--deep)}
@@ -413,6 +455,17 @@ body.ply{--tc:var(--coral)}
 .ncard .pnum.hid{color:rgba(246,234,210,.35)}
 .ncard .nlab{font-weight:700;font-size:14px;opacity:.85;position:relative}
 .playbox{margin:14px 0}
+.plane{background:#fff;border:4px solid var(--c);border-radius:18px;padding:8px 10px 10px;margin:10px 0;box-shadow:0 4px 0 var(--line)}
+.plh{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:900;font-size:16px;margin-bottom:6px}
+.plp{font-size:18px;color:var(--deep);text-align:right}.plp small{display:block;font-size:12px;color:var(--soft);font-weight:700}
+.plp.perfect{color:var(--coral);animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+.lcs{display:flex;flex-wrap:wrap;gap:6px}
+.lc{position:relative;min-width:62px;max-width:31%;flex:1 1 62px;background:#fff;border:3px solid var(--c);border-top-width:8px;border-radius:12px;padding:4px 6px 6px;text-align:center;animation:flipin .45s cubic-bezier(.2,1.1,.4,1) both;animation-delay:calc(var(--i) * 40ms)}
+.lc b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.lc span{display:block;font-size:11px;line-height:1.3;font-weight:700;color:var(--soft);word-break:break-all}
+.lc.me{box-shadow:0 0 0 3px var(--gold)}
+.lc.ng{background:#fde7e2;animation:flipin .45s both,shake .5s .45s}
+.lc.ng::after{content:"✕";position:absolute;top:-10px;right:-8px;background:var(--ng);color:#fff;border-radius:50%;width:22px;height:22px;font-size:13px;font-weight:900;display:grid;place-items:center}
 .ncard{height:min(30vh,250px)}
 .ncard .nhide{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:12px;font-weight:700;opacity:.55}
 .tellban{background:var(--c);color:#fff;font-weight:900;font-size:clamp(20px,6vw,26px);text-align:center;border-radius:16px;padding:10px 12px;margin:6px 0;box-shadow:0 5px 0 rgba(0,0,0,.15);animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
@@ -450,7 +503,7 @@ body.offline::after{content:attr(data-off);position:fixed;left:0;right:0;bottom:
 <body>
 <div id="bgfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <div id="app"></div>
-<div id="zoom" role="dialog" aria-modal="true"><div><img id="zimg" alt=""><p id="zcap"></p></div></div>
+<div id="zoom" role="dialog" aria-modal="true" aria-label="拡大"><div class="zs" id="zs"></div><p id="zcap"></p><div class="zdots" id="zdots"></div><button class="zb2 zp" data-z="-1" aria-label="前の絵">‹</button><button class="zb2 zn" data-z="1" aria-label="次の絵">›</button><button class="zx" data-z="x" aria-label="閉じる">✕</button></div>
 <div id="fx" role="status" aria-live="polite"></div>
 <canvas id="cf" aria-hidden="true"></canvas>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
@@ -462,8 +515,8 @@ body.offline::after{content:attr(data-off);position:fixed;left:0;right:0;bottom:
    ========================================================= */
 const CONFIG = {
   GAS_URL: '',
-  POLL_HOST_MS: 1500,     // スクリーンが生徒の操作を受け取る間隔
-  POLL_PLAY_MS: 2000,     // 生徒の端末が画面を読み直す間隔（＋0〜0.7秒のゆらぎ）
+  POLL_HOST_MS: 1200,     // スクリーンが生徒の操作を受け取る間隔
+  POLL_PLAY_MS: 1500,     // 生徒の端末が画面を読み直す間隔（＋0〜0.5秒のゆらぎ。多いときは GAS が混むのでのばす）
   MAX_LEN: 30,
 };
 const EMBED = !!window.KOTOBA_EMBEDDED;
@@ -548,7 +601,6 @@ const T = {
   vJust: ['ちょうどいい！ 伝わった{u}と伝わらなかった{u}に分かれた', 'Just right! Some got it, some didn’t', 'Parfait ! Certains ont trouvé, d’autres non'],
   vAll: ['伝わりすぎ！ 全員正解', 'Too easy! Everyone got it', 'Trop facile ! Tout le monde a trouvé'],
   vNone: ['伝わらなさすぎ… 誰も当てられず', 'Too hard… nobody got it', 'Trop dur… personne n’a trouvé'],
-  dxRules: ['語り手は6枚から1枚をこっそり選び、しばりに従ってヒントを言う。ほかの人はどの絵か当てる。一部だけ当たったら、語り手と当てた人に＋3。全員当たり・全員はずれなら、語り手は0点でほかに＋2。', 'The storyteller secretly picks 1 of 6 pictures and gives a hint following the rule. Others guess which one. If only some guess right, the storyteller and the right guessers get 3. If everyone or no one is right, the storyteller gets 0 and the others get 2.', 'Le conteur choisit en secret 1 des 6 images et donne un indice selon la contrainte. Les autres devinent. Si seulement certains trouvent, le conteur et ceux qui ont trouvé gagnent 3. Si tout le monde ou personne ne trouve, le conteur a 0 et les autres 2.'],
   rank: ['{n}位', '#{n}', '{n}e'],
   winner: ['いちばん伝わったのは {t}！', 'Best communicators: {t}!', 'Les meilleurs communicants : {t} !'],
   final1: ['ことばは、ぜんぶは伝わらない。', 'Words never get across completely.', 'Les mots ne passent jamais complètement.'],
@@ -673,6 +725,8 @@ Object.assign(T, {
   fNew: ['お題が出た！', 'New topic!', 'Nouveau thème !'],
   fRev: ['開示タイム！', 'Reveal time!', 'On révèle !'],
   fRound: ['新しいラウンド！', 'New round!', 'Nouvelle manche !'],
+  myLane: ['{u}の列', '{u}: your line', '{u} : votre file'],
+  laneWait: ['まだ誰も出していません', 'No one has played yet', 'Personne n’a encore joué'],
   joinedOk: ['参加しました！', 'You’re in!', 'C’est parti !'],
   inUse: ['使用中', 'taken', 'pris'],
   zoomL: ['拡大', 'Zoom', 'Agrandir'],
@@ -683,6 +737,19 @@ Object.assign(T, {
   rulerD: ['数字の大きさを、みんなはどんなことばで表した？ 近い数字なのに、ことばがずれたのはどこ？', 'How did everyone put each number into words? Where did close numbers get very different words?', 'Comment chacun a-t-il exprimé son nombre ? Où des nombres proches ont-ils reçu des mots très différents ?'],
   hintsT: ['今日のヒント集', 'Today’s hints', 'Les indices du jour'],
   hintsD: ['「ちょうどいい」ヒントはどれ？ 伝わりすぎ・伝わらなさすぎとの違いは？', 'Which hints were “just right”? What made the others too easy or too hard?', 'Quels indices étaient « justes » ? Pourquoi les autres étaient trop faciles ou trop durs ?'],
+  sPrep: ['全員が語り手！', 'Everyone is a storyteller!', 'Tout le monde raconte !'],
+  sPrepD: ['自分の班の6枚から1枚えらんで、ヒントを考えよう', 'Pick 1 of your team’s 6 pictures and write a hint', 'Choisissez 1 des 6 images de votre équipe et écrivez un indice'],
+  prepD: ['どの班も、自分の6枚から1枚をこっそり選び、しばりを守ってヒントを書く。そのあと1班ずつ、ほかの班がその絵を当てる。', 'Every team secretly picks 1 of its 6 pictures and writes a hint that follows its rule. Then, team by team, the others guess the picture.', 'Chaque équipe choisit en secret 1 de ses 6 images et écrit un indice selon sa contrainte. Ensuite, équipe par équipe, les autres devinent.'],
+  prepOk: ['準備OK', 'Ready', 'Prêt'],
+  readyN: ['準備ができた：{a}／{b}', 'Ready: {a}/{b}', 'Prêts : {a}/{b}'],
+  leftN: ['あと{n}ラウンド', '{n} more rounds', 'encore {n} manches'],
+  noPickYet: ['{t}の絵がまだ選ばれていません', '{t} has not chosen a picture yet', '{t} n’a pas encore choisi d’image'],
+  prepMine: ['{u}の準備', 'Your team’s turn to prepare', 'Préparation de ton équipe'],
+  prepDone: ['準備OK！ ほかの班を待とう', 'All set! Wait for the other teams', 'C’est prêt ! Attends les autres équipes'],
+  teamPickK: ['班の絵：{k}番 ✓', 'Your team’s picture: No. {k} ✓', 'Image de l’équipe : n° {k} ✓'],
+  myTurn: ['あなたの班の番！ ほかの班が当てようとしています。表情に出さないで！', 'Your team’s round! The others are guessing. Poker face!', 'C’est votre manche ! Les autres devinent. Restez impassibles !'],
+  teamAns: ['班の答え：{k}番（変えられます）', 'Your team’s answer: No. {k} (you can change it)', 'Réponse de l’équipe : n° {k} (modifiable)'],
+  srvOld: ['GAS のコードが古いままです。gas/Code.gs を貼り替えて、デプロイを更新してください（URL は変わりません）', 'The GAS code is out of date. Paste the new gas/Code.gs and update the deployment.', 'Le code GAS est ancien. Collez le nouveau gas/Code.gs et mettez à jour le déploiement.'],
   noDigits: ['数字は書かずに、ことばで表そう！', 'No numbers: say it in words!', 'Pas de chiffres : dis-le avec des mots !'],
   sending: ['送っています…', 'Sending…', 'Envoi…'],
   tapHide: ['タップで隠す', 'Tap to hide', 'Touche pour cacher'],
@@ -785,20 +852,26 @@ const Net = {
   now() { return Date.now() + this.offset; },
 };
 
-/* この端末の中だけで動かすとき（GAS なし）：同じブラウザのタブどうしを localStorage でつなぐ。規則は gas/Code.gs と同じ */
+/* この端末の中だけで動かすとき（GAS なし）：同じブラウザのタブどうしを localStorage でつなぐ。規則は gas/Code.gs と同じ
+   （端末ごとの値 w・pl と、班で1つの値 g・p・h。「消した時刻」より後に書いた値だけが有効） */
 const Local = {
-  key: room => 'kotoba.local.' + room,
-  load(room) { return Object.assign({ pub: null, subs: { ver: 0, list: {} } }, loadJSON(this.key(room)) || {}); },
+  SUBF: ['w', 'pl'], TEAMF: ['g', 'p', 'h'],
+  key: room => 'kotoba.local.v2.' + room,
+  load(room) { const r = loadJSON(this.key(room)) || {}; return { pub: r.pub || null, meta: r.meta || { gen: 1, clr: {}, ix: [] }, s: r.s || {}, t: r.t || {} }; },
   save(room, r) { saveJSON(this.key(room), r); },
   handle(p) {
     const fail = code => ({ ok: false, error: code });
     const room = String(p.room || '').trim().toUpperCase();
     if (p.action === 'ping') return { ok: true, version: 'local', time: Date.now() };
     if (!/^[A-Z0-9_-]{1,16}$/.test(room)) return fail('room');
-    const r = this.load(room), list = r.subs.list, cl = String(p.client || '');
-    const mine = () => { const s = list[cl]; return s ? { u: s.u, s: s.s, g: s.g, p: s.p, w: s.w, h: s.h, pl: s.pl } : null; };
-    const bump = () => { r.subs.ver = (r.subs.ver || 0) + 1; this.save(room, r); };
+    const r = this.load(room), meta = r.meta, cl = String(p.client || '');
+    const live = (t, f) => t != null && t > (meta.clr[f] || 0);
+    const stamp = f => Math.max(Date.now(), (meta.clr[f] || 0) + 1);
+    const rec = k => { const x = r.s[k]; return x && x.gen === meta.gen ? x : null; };
+    const team = u => { const o = {}; this.TEAMF.forEach(f => { const x = r.t[u + ':' + f]; if (x && live(x.t, f) && x.v != null) { o[f] = x.v; o['t' + f] = x.t; } }); return o; };
+    const mine = () => { const x = rec(cl); if (!x) return null; const o = { u: x.u, s: x.s }, tm = team(x.u); this.SUBF.forEach(f => { o[f] = x[f] != null && live(x['t' + f], f) ? x[f] : null; }); this.TEAMF.forEach(f => { o[f] = tm[f] != null ? tm[f] : null; }); return o; };
     const int = (v, lo, hi) => { const n = Number(v); return (isFinite(n) && Math.floor(n) === n && n >= lo && n <= hi) ? n : null; };
+    const nu = () => Math.min(40, ((r.pub && r.pub.units) || []).length);
     switch (p.action) {
       case 'state': {
         const ver = r.pub ? r.pub.ver || 0 : 0, res = { ok: true, ver, me: mine(), time: Date.now() };
@@ -808,41 +881,49 @@ const Local = {
       case 'join': {
         if (!r.pub) return fail('noroom');
         if (!/^[A-Za-z0-9]{8,40}$/.test(cl)) return fail('client');
-        const u = int(p.unit, 0, Math.max(0, (r.pub.units || []).length - 1)), s = int(p.seat, 1, 12);
+        const u = int(p.unit, 0, Math.max(0, nu() - 1)), s = int(p.seat, 1, 12);
         if (u == null || s == null) return fail('value');
-        const taken = Object.keys(list).some(k => k !== cl && list[k].u === u && list[k].s === s);
-        const old = list[cl] || {};
-        list[cl] = { u, s, t: Date.now() };
-        if (old.u === u) ['g', 'p', 'w', 'h', 'pl'].forEach(k => { if (old[k] != null) list[cl][k] = old[k]; });
-        bump(); return { ok: true, taken, me: mine() };
+        const taken = meta.ix.some(k => { const x = rec(k); return k !== cl && x && x.u === u && x.s === s; });
+        const old = rec(cl), nr = { u, s, t: Date.now(), gen: meta.gen };
+        if (old && old.u === u) this.SUBF.forEach(f => { if (old[f] != null) { nr[f] = old[f]; nr['t' + f] = old['t' + f]; } });
+        r.s[cl] = nr; if (!meta.ix.includes(cl)) meta.ix.push(cl);
+        this.save(room, r); return { ok: true, taken, me: mine() };
       }
       case 'act': {
         if (!r.pub) return fail('noroom');
-        const me = list[cl]; if (!me) return fail('join');
+        const me = rec(cl); if (!me) return fail('join');
         const ph = String(r.pub.phase || ''), g = r.pub.game || {}, kind = String(p.kind || '');
-        let text = null;
+        const canTell = ph === 'dx-prep' || ((ph === 'dx-tell' || ph === 'dx-guess') && g.st === me.u);
+        const tellPh = ph === 'dx-prep' || ph === 'dx-tell' || ph === 'dx-guess';
+        let text = null, tm = null;
         if (kind === 'word' || kind === 'hint') { if (String(p.value || '').trim()) { const c = checkText(p.value); if (c.error) return fail(c.error); text = c.text; } else text = ''; }
-        if (kind === 'guess') { if (ph !== 'dx-guess') return fail('phase'); if (g.st === me.u) return fail('teller'); me.g = p.value === '' || p.value == null ? null : int(p.value, 0, 5); }
-        else if (kind === 'pick') { if (ph !== 'dx-tell' && ph !== 'dx-guess') return fail('phase'); if (g.st !== me.u) return fail('notteller'); const v = int(p.value, 0, 5); if (v == null) return fail('value'); me.p = v; }
-        else if (kind === 'hint') { if (ph !== 'dx-tell' && ph !== 'dx-guess') return fail('phase'); if (g.st !== me.u) return fail('notteller'); me.h = text; }
-        else if (kind === 'word') { if (ph.indexOf('ito') !== 0) return fail('phase'); me.w = text; }
-        else if (kind === 'play') { if (ph !== 'ito-reveal') return fail('phase'); if (g.rv !== -1 && g.rv !== me.u) return fail('notyou'); if (!me.pl) me.pl = Date.now(); }
-        else if (kind === 'unplay') { if (ph !== 'ito-reveal') return fail('phase'); me.pl = null; }
+        if (kind === 'guess') { if (ph !== 'dx-guess') return fail('phase'); if (g.st === me.u) return fail('teller'); const v = p.value === '' || p.value == null ? null : int(p.value, 0, 5); if (p.value !== '' && p.value != null && v == null) return fail('value'); tm = ['g', v]; }
+        else if (kind === 'pick') { if (!tellPh) return fail('phase'); if (!canTell) return fail('notteller'); const v = int(p.value, 0, 5); if (v == null) return fail('value'); tm = ['p', v]; }
+        else if (kind === 'hint') { if (!tellPh) return fail('phase'); if (!canTell) return fail('notteller'); tm = ['h', text]; }
+        else if (kind === 'word') { if (ph.indexOf('ito') !== 0) return fail('phase'); me.w = text; me.tw = stamp('w'); }
+        else if (kind === 'play') { if (ph !== 'ito-reveal') return fail('phase'); if (g.rv !== -1 && g.rv !== me.u) return fail('notyou'); if (!(me.pl && live(me.tpl, 'pl'))) { me.pl = Date.now(); me.tpl = stamp('pl'); } }
+        else if (kind === 'unplay') { if (ph !== 'ito-reveal') return fail('phase'); me.pl = null; me.tpl = stamp('pl'); }
         else return fail('kind');
-        me.t = Date.now(); bump(); return { ok: true, me: mine() };
+        if (tm) r.t[me.u + ':' + tm[0]] = { v: tm[1], t: stamp(tm[0]) };
+        me.t = Date.now(); this.save(room, r); return { ok: true, me: mine() };
       }
       case 'host': {
         const op = String(p.op || 'sync');
         let changed = false;
         if (op === 'clear' || op === 'reset') {
-          if (op === 'reset') r.subs.list = {};
-          else { const f = String(p.fields || 'g,p,w,h,pl').split(','); Object.values(r.subs.list).forEach(s => f.forEach(k => { delete s[k]; })); }
-          r.subs.ver = (r.subs.ver || 0) + 1; changed = true;
+          const all = this.SUBF.concat(this.TEAMF), f = op === 'reset' ? all : String(p.fields || 'g,p,w,h,pl').split(',').filter(x => all.includes(x));
+          f.forEach(k => { meta.clr[k] = Math.max(Date.now(), (meta.clr[k] || 0) + 1); });
+          if (op === 'reset') { meta.gen++; meta.ix = []; }
+          changed = true;
         }
         if (p.pub != null) { const pub = typeof p.pub === 'string' ? JSON.parse(p.pub) : p.pub; pub.ver = ((r.pub && r.pub.ver) || 0) + 1; pub.at = Date.now(); r.pub = pub; changed = true; }
         if (changed) this.save(room, r);
-        const res = { ok: true, ver: r.pub ? r.pub.ver : 0, sver: r.subs.ver || 0, time: Date.now() };
-        if (String(p.since || '') !== String(res.sver)) res.subs = JSON.parse(JSON.stringify(r.subs.list));
+        const subs = {}, teams = {};
+        meta.ix.forEach(k => { const x = rec(k); if (!x) return; const o = { u: x.u, s: x.s, t: x.t }; this.SUBF.forEach(f => { if (x[f] != null && live(x['t' + f], f)) o[f] = x[f]; }); subs[k] = o; });
+        for (let u = 0; u < nu(); u++) { const tm = team(u); if (Object.keys(tm).length) teams[u] = tm; }
+        const sver = JSON.stringify([meta.gen, meta.clr, subs, teams]);
+        const res = { ok: true, version: 'local', ver: r.pub ? r.pub.ver : 0, sver, time: Date.now() };
+        if (String(p.since || '') !== sver) { res.subs = subs; res.teams = teams; }
         return res;
       }
     }
@@ -866,7 +947,7 @@ const Poll = {
     /* つながらないときは間隔をのばす（GAS が混み合ったときに追い打ちをかけない） */
     this.fails = ok ? 0 : Math.min(4, (this.fails || 0) + 1);
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.tick(), (Net.mode === 'gas' ? this.ms * (1 + this.fails) : 700) + Math.random() * 700);
+    this.timer = setTimeout(() => this.tick(), (Net.mode === 'gas' ? this.ms * (1 + this.fails) : 700) + Math.random() * 500);
   },
 };
 /* 授業のあいだ画面を消さない（スマホの自動ロック・PC の画面オフで止まらないように）。対応していない端末では何もしない */
@@ -879,8 +960,40 @@ document.addEventListener('pointerdown', () => { if (Poll.fn) Wake.req(); }, tru
 window.addEventListener('storage', e => { if (e.key && e.key.startsWith('kotoba.local.') && Poll.fn) Poll.kick(10); });
 
 function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hidden'), 2600); }
-function zoom(id, lang) { $('#zimg').src = cardSrc(id); $('#zimg').alt = cardName(id, lang); $('#zcap').textContent = CMAP[id] && CMAP[id].name ? cardName(id, lang) : ''; $('#zoom').classList.add('on'); }
-$('#zoom').addEventListener('click', () => $('#zoom').classList.remove('on'));
+/* 拡大（カルーセル）：list は同じ手札・同じ一覧の絵。スワイプ・←→・‹ › で送る */
+const Zoom = {
+  list: [], i: 0, lang: 'ja',
+  open(id, lang, list) {
+    this.list = (list && list.length ? list : [id]).filter(x => CMAP[x]); this.lang = lang || 'ja';
+    this.i = Math.max(0, this.list.indexOf(id));
+    $('#zs').innerHTML = this.list.map((x, k) => `<figure><img src="${esc(cardSrc(x))}" alt="${k + 1} ${esc(cardName(x, this.lang))}" draggable="false"></figure>`).join('');
+    $('#zdots').innerHTML = this.list.length > 1 ? this.list.map(() => '<i></i>').join('') : '';
+    $('#zoom').classList.add('on');
+    const zs = $('#zs'); zs.style.scrollBehavior = 'auto'; zs.scrollLeft = this.i * zs.clientWidth; zs.style.scrollBehavior = '';
+    this.cap();
+  },
+  isOpen() { return $('#zoom').classList.contains('on'); },
+  close() { $('#zoom').classList.remove('on'); $('#zs').innerHTML = ''; },
+  go(d) { const zs = $('#zs'), n = this.list.length; this.i = Math.max(0, Math.min(n - 1, this.i + d)); zs.scrollTo({ left: this.i * zs.clientWidth, behavior: FX.rm ? 'auto' : 'smooth' }); this.cap(); },
+  cap() {
+    const id = this.list[this.i], n = this.list.length, nm = CMAP[id] && CMAP[id].name ? cardName(id, this.lang) : '';
+    $('#zcap').innerHTML = (n > 1 ? `<b>${this.i + 1} / ${n}</b>` : '') + esc(nm);
+    document.querySelectorAll('#zdots i').forEach((d, k) => d.classList.toggle('on', k === this.i));
+    $('.zp').disabled = this.i <= 0; $('.zn').disabled = this.i >= n - 1;
+  },
+};
+function zoom(id, lang, list) { Zoom.open(id, lang, list); }
+$('#zs').addEventListener('scroll', () => { const zs = $('#zs'), k = Math.round(zs.scrollLeft / Math.max(1, zs.clientWidth)); if (k !== Zoom.i && k >= 0 && k < Zoom.list.length) { Zoom.i = k; Zoom.cap(); } }, { passive: true });
+$('#zoom').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (b) { e.stopPropagation(); if (b.dataset.z === 'x') Zoom.close(); else Zoom.go(+b.dataset.z); return; } if (!e.target.closest('img')) Zoom.close(); });
+/* キー：← → で送る、Esc・Space・Enter で閉じる（スクリーンの「次へ」より先に受け取る） */
+document.addEventListener('keydown', e => {
+  if (!Zoom.isOpen()) return;
+  const k = e.key;
+  if (k === 'ArrowRight' || k === 'PageDown') { e.preventDefault(); e.stopPropagation(); Zoom.go(1); }
+  else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); e.stopPropagation(); Zoom.go(-1); }
+  else if (k === 'Escape' || k === ' ' || k === 'Enter') { e.preventDefault(); e.stopPropagation(); Zoom.close(); }
+}, true);
+window.addEventListener('resize', () => { if (Zoom.isOpen()) { const zs = $('#zs'); zs.scrollLeft = Zoom.i * zs.clientWidth; } });
 
 /* =========================================================
    画面の差分だけを書きかえる：画像を読み直さず、新しく出たものだけが動く
@@ -1072,29 +1185,42 @@ function renderHome() {
    スクリーン（先生・プロジェクター）
    ========================================================= */
 const HOSTKEY = 'kotoba.host.v1';
-function newDeal(D) {
-  const ids = CARDS.map(c => c.id);
-  let pool = ids.filter(x => !D.used.includes(x)); if (pool.length < 6) { D.used = []; pool = ids.slice(); }
-  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  D.cards = pool.slice(0, 6); D.used = D.used.concat(D.cards);
-  D.rule = Math.floor(Math.random() * RULES.length); D.hint = ''; D.mg = {}; D.ans = null; D.rev = false;
+/* ② の配り方：班（語り手）ごとに6枚。1つの手札の中は同じ絵柄（オリジナルの切り絵／名画）にそろえる
+   style：mix＝班ごとに交互、orig＝オリジナルだけ、paint＝名画だけ */
+const ORIG_IDS = CARDS.filter(c => !c.name).map(c => c.id), PAINT_IDS = CARDS.filter(c => c.name).map(c => c.id);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function dealHands(D, who, style) {
+  const pools = { o: shuffle(ORIG_IDS.slice()), p: shuffle(PAINT_IDS.slice()) };
+  D.hands = {}; D.rules = {};
+  const rules = shuffle(RULES.map((_, i) => i));
+  who.forEach((u, i) => {
+    let k = style === 'orig' ? 'o' : style === 'paint' ? 'p' : (i % 2 ? 'p' : 'o');
+    if (pools[k].length < 6) { const o = k === 'o' ? 'p' : 'o'; if (style === 'mix' && pools[o].length >= 6) k = o; else pools[k] = shuffle((k === 'o' ? ORIG_IDS : PAINT_IDS).slice()); }
+    D.hands[u] = pools[k].splice(0, 6);
+    D.rules[u] = rules[i % rules.length];
+  });
+  D.n = 1; D.st = who[0]; D.told = {}; D.mg = {}; D.mans = {}; D.mhint = {};
 }
 function hostDefault() {
   const d = { room: '', pin: '', lang: 'ja', sub: 'en', mode: 'class', n: 6, names: [], guest: '', seed: 0, log: [], last: '',
     phase: 'lobby', tab: 'setup',
     ito: { round: 1, topic: 0, rv: null, man: {} },
-    dx: { n: 1, st: 0, cards: [], used: [], rule: 0, hint: '', mg: {}, ans: null, rev: false, told: {} },
+    dx: { n: 1, st: 0, hands: {}, rules: {}, told: {}, mg: {}, mans: {}, mhint: {} }, dxStyle: 'mix',
     rank: 0, rview: 'rank', hist: { ito: {}, dx: {} }, timer: { left: 120, run: false, end: 0 } };
-  newDeal(d.dx); return d;
+  dealHands(d.dx, Array.from({ length: d.n }, (_, i) => i), d.dxStyle); return d;
 }
 const Host = {
-  S: null, subs: {}, sver: '', lastPub: '', conn: 'local', err: '', pushTimer: null, fxBusy: false,
+  S: null, subs: {}, teams: {}, sver: '', lastPub: '', conn: 'local', err: '', pushTimer: null, fxBusy: false, srvOld: false,
   load() {
     const d = hostDefault(), l = loadJSON(HOSTKEY);
     this.first = !l;
     this.S = l && l.ito ? Object.assign(d, l, { ito: Object.assign(d.ito, l.ito), dx: Object.assign(d.dx, l.dx), timer: Object.assign(d.timer, l.timer), hist: Object.assign({ ito: {}, dx: {} }, l.hist) }) : d;
     const S = this.S;
-    S.dx.cards = (S.dx.cards || []).filter(id => CMAP[id]); if (S.dx.cards.length < 6) newDeal(S.dx);
+    /* 前の版の記録（1ラウンドずつ選ぶ流れ）から移る：手札がなければ配り直す。ふりかえりの記録（hist）はそのまま */
+    const D = S.dx; ['cards', 'rule', 'hint', 'ans', 'used', 'rev'].forEach(k => delete D[k]);
+    D.mans = D.mans || {}; D.mhint = D.mhint || {}; D.mg = D.mg || {}; D.told = D.told || {};
+    if (!D.hands || !this.order().every(u => (D.hands[u] || []).length === 6 && D.hands[u].every(id => CMAP[id]))) dealHands(D, this.order(), S.dxStyle);
+    if (S.phase === 'dx-tell') S.phase = 'dx-prep';
     try { S.pin = sessionStorage.getItem('kotoba.pin') || ''; } catch (e) { S.pin = ''; }
     if (Dev.room && !S.room) S.room = Dev.room;
     if (!S.room) S.room = 'ROOM' + Math.floor(10 + Math.random() * 90);
@@ -1138,19 +1264,31 @@ const Host = {
     const S = this.S; if (S.phase !== 'ito-reveal' || S.ito.rv == null) return false;
     return this.lanes().filter(l => l.cards.length).some(l => { const p = itoPts(l.cards.map(x => x.v)), e = S.log.find(e => e.k === this.itoKey(l.u)); return !e || e.p !== p; });
   },
-  dxPick() {
-    const D = this.S.dx;
-    if (D.ans != null) return D.ans;
-    if (D.st === 'g') return null;
-    return this.latest(this.members(D.st), 'p');
+  /* ② の手札・しばり：語り手（班）ごと */
+  hand(u) { return (this.S.dx.hands || {})[u] || []; },
+  /* 班の数・遊び方・ゲストが変わったら、手札のない語り手にだけ配る */
+  ensureHands() {
+    const S = this.S, D = S.dx, who = this.order(), miss = who.filter(u => this.hand(u).length !== 6);
+    if (!miss.length) return;
+    if (miss.length === who.length || !D.hands) { dealHands(D, who, S.dxStyle); return; }
+    const used = new Set([].concat(...who.map(u => this.hand(u))));
+    miss.forEach((u, i) => { const st = S.dxStyle === 'orig' ? ORIG_IDS : S.dxStyle === 'paint' ? PAINT_IDS : (who.indexOf(u) % 2 ? PAINT_IDS : ORIG_IDS); let pool = shuffle(st.filter(x => !used.has(x))); if (pool.length < 6) pool = shuffle(st.slice()); D.hands[u] = pool.slice(0, 6); pool.slice(0, 6).forEach(x => used.add(x)); D.rules[u] = Math.floor(Math.random() * RULES.length); });
   },
-  dxHint() { const D = this.S.dx; if (D.hint) return D.hint; if (D.st === 'g') return ''; return this.latest(this.members(D.st), 'h') || ''; },
+  ruleOf(u) { const r = (this.S.dx.rules || {})[u]; return r == null ? 0 : r; },
+  team(u) { return this.teams[u] || {}; },
+  /* 語り手の絵・ヒント：先生の手入力 → 班の端末で決めたもの */
+  pickOf(u) { const D = this.S.dx; if (D.mans[u] != null) return D.mans[u]; if (u === 'g') return null; const v = this.team(u).p; return v == null ? null : v; },
+  hintOf(u) { const D = this.S.dx; if (D.mhint[u]) return D.mhint[u]; if (u === 'g') return ''; return this.team(u).h || ''; },
+  dxPick() { return this.pickOf(this.S.dx.st); },
+  dxHint() { return this.hintOf(this.S.dx.st); },
+  /* 準備ができた語り手（絵とヒントの両方） */
+  prepReady() { return this.order().filter(u => this.pickOf(u) != null && this.hintOf(u)); },
   dxGuesses() {
     const S = this.S, D = S.dx, out = {};
     for (let i = 0; i < S.n; i++) {
       if (i === D.st) continue;
       if (D.mg[i] != null) { out[i] = D.mg[i]; continue; }
-      const v = this.latest(this.members(i), 'g');
+      const v = this.team(i).g;
       if (v != null) out[i] = v;
     }
     return out;
@@ -1184,9 +1322,14 @@ const Host = {
     if (S.timer.run) p.tm = { end: S.timer.end + Net.offset };
     if (S.phase.startsWith('ito')) {
       p.game = { r: I.round, tp: I.topic, sd: S.seed, rv: S.phase === 'ito-reveal' ? I.rv : null };
+      /* 開示した列（出した順の数字とことば）：生徒の端末にも自分の班の列を出す */
+      if (S.phase === 'ito-reveal') p.game.lanes = this.lanes().map(l => ({ u: l.u, c: l.cards.map(x => [x.v, x.w || '', x.u, x.s]) }));
     } else if (S.phase.startsWith('dx')) {
-      p.game = { n: D.n, st: D.st, cards: D.cards, rule: D.rule, hint: this.dxHint(), picked: this.dxPick() != null };
-      if (S.phase === 'dx-guess' || S.phase === 'dx-reveal') p.game.ans = Object.keys(this.dxGuesses()).map(Number);
+      this.ensureHands();
+      /* 手札・しばりは見せてよい。語り手の絵は答え合わせまで、ヒントはその班のラウンドまで出さない */
+      p.game = { n: D.n, st: D.st, cards: this.hand(D.st), rule: this.ruleOf(D.st), picked: this.dxPick() != null };
+      if (S.phase === 'dx-prep') p.game.prep = this.order().filter(u => u !== 'g').map(u => ({ c: this.hand(u), r: this.ruleOf(u), pk: this.pickOf(u) != null, hk: !!this.hintOf(u) }));
+      if (S.phase === 'dx-guess' || S.phase === 'dx-reveal') { p.game.hint = this.dxHint(); p.game.ans = Object.keys(this.dxGuesses()).map(Number); }
       if (S.phase === 'dx-reveal') { const r = this.dxScore(); if (r) { p.game.res = { ans: r.ans, gs: r.gs, pts: r.pts, ex: r.extreme, ok: r.right.length > 0 }; } else p.game.res = { ans: this.dxPick() }; }
     } else if (S.phase === 'result') {
       p.game = { rank: S.rank };
@@ -1212,10 +1355,14 @@ const Host = {
     this.conn = Net.mode === 'gas' ? 'ok' : 'local'; this.err = '';
     if (params.pub) this.lastPub = pubStr;
     this.sver = String(r.sver);
+    /* 古い GAS（班で1つの値を返さない）なら、画面で知らせる */
+    const old = Net.mode === 'gas' && !(r.version && +String(r.version).split('.')[0] >= 2);
+    if (old !== this.srvOld) { this.srvOld = old; safeRender(); }
     if (r.subs) {
-      const before = JSON.stringify(this.subs);
+      const before = JSON.stringify([this.subs, this.teams]);
       this.subs = r.subs;
-      if (JSON.stringify(this.subs) !== before) {
+      this.teams = r.teams || this.teamsFromSubs(r.subs);
+      if (JSON.stringify([this.subs, this.teams]) !== before) {
         /* 生徒の操作で pub（参加・答えた班など）が変われば、すぐ送り直す */
         if (JSON.stringify(this.pub()) !== this.lastPub) this.schedulePush();
         safeRender();
@@ -1223,7 +1370,9 @@ const Host = {
     }
     this.renderConn();
   },
-  clearSubs(fields) { this.pendingOp = { op: 'clear', fields }; Object.values(this.subs).forEach(s => (fields || 'g,p,w,h,pl').split(',').forEach(k => { delete s[k]; })); },
+  clearSubs(fields) { this.pendingOp = { op: 'clear', fields }; const f = (fields || 'g,p,w,h,pl').split(','); Object.values(this.subs).forEach(s => f.forEach(k => { delete s[k]; })); Object.values(this.teams).forEach(t => f.forEach(k => { delete t[k]; })); },
+  /* 古い GAS は端末ごとに g・p・h を返す：班の中で最後に送られたものを班の値にする */
+  teamsFromSubs(subs) { const t = {}; Object.values(subs || {}).forEach(s => ['g', 'p', 'h'].forEach(f => { if (s[f] == null) return; const o = t[s.u] = t[s.u] || {}; if (o['t' + f] == null || (s.t || 0) >= o['t' + f]) { o[f] = s[f]; o['t' + f] = s.t || 0; } })); return t; },
   renderConn() {
     const el = $('#conn'); if (!el) return;
     const L = this.L;
@@ -1241,12 +1390,13 @@ const Host = {
     S.tab = tab;
     if (tab === 'setup' && S.phase !== 'lobby') S.phase = 'lobby';
     if (tab === 'ito' && !S.phase.startsWith('ito')) S.phase = 'ito-think';
-    if (tab === 'dixit' && !S.phase.startsWith('dx')) S.phase = 'dx-tell';
+    if (tab === 'dixit' && !S.phase.startsWith('dx')) S.phase = Object.keys(S.dx.told).length ? 'dx-guess' : 'dx-prep';
     if (tab === 'result') { if (before !== 'result') S.rview = 'rank'; S.phase = 'result'; }
     this.save(); this.schedulePush();
     if (!quiet && S.phase !== before) {
       if (S.phase === 'ito-think') this.fxTopic();
-      else if (S.phase === 'dx-tell') this.fxTeller();
+      else if (S.phase === 'dx-prep') this.fxPrep();
+      else if (S.phase === 'dx-guess') this.fxTeller();
       else if (S.phase === 'result') { FX.sfx('hit'); FX.splash({ big: this.bi('sResult'), ms: 1500 }); }
     }
   },
@@ -1258,10 +1408,15 @@ const Host = {
     FX.sfx('whoosh');
     FX.splash({ k: esc(tr('g1', L) + '　' + tr('roundN', L, { n: I.round })), big: esc(tp[LANGS.indexOf(L)]), sub: S.sub && S.sub !== L ? esc(tp[LANGS.indexOf(S.sub)]) : esc(tr('topic', L)), ms: 2400 });
   },
-  fxTeller() {
-    const S = this.S, D = S.dx, L = this.L;
+  fxPrep() {
+    const L = this.L;
     FX.sfx('whoosh');
-    FX.splash({ k: esc(tr('g2', L) + '　' + tr('dxRound', L, { n: D.n })), big: esc(tr('sTellerIs', L, { t: this.unitName(D.st) })), sub: esc(tr('rule', L) + '：' + RULES[D.rule][LANGS.indexOf(L)]), color: D.st === 'g' ? 'var(--deep)' : col(D.st), ms: 2400 });
+    FX.splash({ k: esc(tr('g2', L)), big: this.bi('sPrep'), sub: esc(tr('sPrepD', L)), ms: 2600 });
+  },
+  fxTeller() {
+    const S = this.S, D = S.dx, L = this.L, h = this.dxHint();
+    FX.sfx('whoosh');
+    FX.splash({ k: esc(tr('g2', L) + '　' + tr('dxRound', L, { n: D.n })), big: esc(tr('sTellerIs', L, { t: this.unitName(D.st) })), sub: esc(tr('rule', L) + '：' + RULES[this.ruleOf(D.st)][LANGS.indexOf(L)]) + (h ? '<br>' + esc(tr('hint', L)) + '「' + esc(h) + '」' : ''), color: D.st === 'g' ? 'var(--deep)' : col(D.st), ms: 2600 });
   },
   fxVerdict() {
     const r = this.dxScore(), L = this.L;
@@ -1304,8 +1459,9 @@ const Host = {
       if (I.round < 2) return { l: `第${I.round + 1}回へ`, a: 'iround', v: String(I.round + 1) };
       return { l: '② へ', go: 'dixit' };
     }
-    if (ph === 'dx-tell') return this.dxPick() == null ? { l: '語り手が絵を選ぶのを待っています', dis: true } : { l: '答えを受け付ける', a: 'dph', v: 'dx-guess' };
-    if (ph === 'dx-guess') { const a = Object.keys(this.dxGuesses()).length, all = S.n - (S.dx.st === 'g' ? 0 : 1); return { l: `答え合わせ！（${a}／${all}）`, a: 'dph', v: 'dx-reveal' }; }
+    if (ph === 'dx-prep') { const a = this.prepReady().length, all = this.order().length; return { l: `第1ラウンドへ（準備 ${a}／${all}）`, a: 'dstart' }; }
+    if (ph === 'dx-guess') {
+      if (this.dxPick() == null) return { l: '語り手の絵がまだです（⋯ で手入力）', dis: true }; const a = Object.keys(this.dxGuesses()).length, all = S.n - (S.dx.st === 'g' ? 0 : 1); return { l: `答え合わせ！（${a}／${all}）`, a: 'dph', v: 'dx-reveal' }; }
     if (ph === 'dx-reveal') {
       if (!this.dxScore()) return { l: '答えがありません（⋯ で手入力）', dis: true };
       if (!this.dxCommitted()) return { l: '得点を確定', a: 'dok' };
@@ -1337,7 +1493,7 @@ const Host = {
       <div id="timer" class="${S.timer.run || sec > 0 ? '' : 'end'}${S.timer.run && sec <= 10 ? ' hot' : ''}"><b id="tm">${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</b><button data-a="tgo" id="tgo" title="タイマー（T）">${S.timer.run ? '■' : '▶'}</button><select id="tpre" aria-label="タイマー"><option value="">⏱</option>${[30, 60, 90, 120, 180, 300].map(v => `<option value="${v}">${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}</option>`).join('')}</select></div>
       <button class="ib" data-a="mute" title="音のオン・オフ（M）" aria-label="音">${FX.snd ? '🔊' : '🔇'}</button><button class="ib" data-a="fs" title="全画面（F）" aria-label="全画面">⛶</button><button class="ib" data-a="help" title="キー操作（?）" aria-label="キー操作">?</button>
     </header>
-    <main class="stage" id="stage" data-k="${tab}">${this['v_' + tab]()}</main>
+    ${this.srvOld ? `<div class="warnbar">⚠ ${esc(tr('srvOld', 'ja'))}</div>` : ''}<main class="stage${tab === 'result' && S.rview === 'ruler' ? ' rul' : ''}" id="stage" data-k="${tab}">${this['v_' + tab]()}</main>
     <footer class="ctl" id="ctl">${this['c_' + tab]()}</footer>`);
     this.renderConn();
     FX.counts($('#app'));
@@ -1393,10 +1549,11 @@ const Host = {
       <div class="scroll"><table><tr><th>時間</th><th>内容</th><th>伝達ポイント</th></tr>
       <tr><td>0〜5分</td><td>参加（QR コードかURL）・ルール説明</td><td></td></tr>
       <tr><td>5〜15分</td><td>① 感覚を伝える（国語版ito）×2回</td><td>正しく並んだ割合で最大10、全員正解で＋5</td></tr>
-      <tr><td>15〜38分</td><td>② ちょうどよく伝える（国語版ディクシット）：${this.G() ? '一人ずつ順番に語り手' : '各班が1回ずつ語り手'}</td><td>一部だけ正解→語り手と正解者に＋3／全員正解か全員不正解→語り手0、ほかに＋2</td></tr>
+      <tr><td>15〜38分</td><td>② ちょうどよく伝える（国語版ディクシット）：全員がいっせいに準備（絵とヒント）→ ${this.G() ? '一人ずつ' : '1班ずつ'}ほかの${this.G() ? '人' : '班'}が当てる</td><td>一部だけ正解→語り手と正解者に＋3／全員正解か全員不正解→語り手0、ほかに＋2</td></tr>
       <tr><td>38〜45分</td><td>③ 結果発表・ふりかえり（ことばの物差し・ヒント集）</td><td></td></tr></table></div>
       <h3>ディクシットの絵（${CARDS.length}枚）</h3>
-      <div class="thumbs">${CARDS.map(c => `<img src="${esc(cardSrc(c.id))}" alt="${esc(cardName(c.id, 'ja'))}" title="${esc(cardName(c.id, 'ja'))}" loading="lazy">`).join('')}</div>
+      <p class="note">② の手札は、1つの手札の中を同じ絵柄にそろえます（班ごとに交互／オリジナルだけ／名画だけ は ② の「⋯」で選ぶ）。絵を押すと拡大し、横にスワイプして次の絵を見られます。</p>
+      ${[['オリジナル（切り絵風のイラスト）', ORIG_IDS], ['名画（パブリックドメイン）', PAINT_IDS]].map(([t, ids]) => `<h4>${t}・${ids.length}枚</h4><div class="thumbs">${ids.map(id => `<img src="${esc(cardSrc(id))}" alt="${esc(cardName(id, 'ja'))}" title="${esc(cardName(id, 'ja'))}" loading="lazy" data-zoom="${esc(id)}" data-zl="${esc(ids.join(','))}">`).join('')}</div>`).join('')}
       <p class="note">イラスト${ART.length}枚はこの教材のオリジナル。名画${Object.keys(PAINT).length}枚はいずれもパブリックドメイン（Wikimedia Commons の画像を縮小）。</p>
       </div></details>`;
   },
@@ -1473,40 +1630,54 @@ const Host = {
 
   /* ② ちょうどよく伝える（ディクシット） */
   v_dixit() {
-    const S = this.S, D = S.dx, L = this.L, g = D.st === 'g', ph = S.phase, rev = ph === 'dx-reveal';
+    this.ensureHands();
+    const S = this.S, D = S.dx, L = this.L, ph = S.phase;
+    const strip = (chk) => Array.from({ length: S.n }, (_, i) => `<span class="pill ${chk(i) ? 'chk' : ''} ${ph !== 'dx-prep' && i === D.st ? 'tl' : ''}" data-u="${i}" style="border-color:${col(i)}">${this.tn(i)} <span data-cnt="${this.score(i)}" data-ck="p${i}">${this.score(i)}</span></span>`).join('');
+    /* 準備：全員が語り手。班ごとの手札（同じ絵柄）としばり、準備の進み具合 */
+    if (ph === 'dx-prep') {
+      const who = this.order(), ready = this.prepReady();
+      const box = u => { const pk = this.pickOf(u) != null, hk = !!this.hintOf(u), ok = pk && hk, c = u === 'g' ? 'var(--gold)' : col(u);
+        return `<div class="prep ${ok ? 'ok' : ''}" style="--c:${c}" data-k="pp${u}-${this.hand(u).join('.')}"><div class="ph"><span class="dot" style="background:${c}"></span>${this.tn(u)}<span class="grow"></span><span class="st ${pk ? 'on' : ''}">🖼 ${pk ? '✓' : '…'}</span><span class="st ${hk ? 'on' : ''}">💬 ${hk ? '✓' : '…'}</span></div><div class="pr">${esc(tr('rule', L))}：${esc(RULES[this.ruleOf(u)][LANGS.indexOf(L)])}</div><div class="thumbs6">${this.hand(u).map((id, k) => `<img src="${esc(cardSrc(id))}" alt="${k + 1}" data-zoom="${esc(id)}" data-zl="${esc(this.hand(u).join(','))}">`).join('')}</div>${ok ? `<span class="okstamp">${esc(tr('prepOk', L))}</span>` : ''}</div>`; };
+      return `<div class="row" style="margin-top:0"><h2 style="margin:0">${this.bi('g2')}</h2><span class="pill" style="border-color:var(--gold)">${this.bi('sPrep')}</span><span class="grow"></span><div class="pills" style="margin-left:auto">${strip(i => ready.includes(i))}</div></div>
+        <p class="note2">${this.bi('prepD')}</p>
+        <div class="meter big"><i style="width:${ready.length / who.length * 100}%"></i><span>${esc(tr('readyN', L, { a: ready.length, b: who.length }))}</span></div>
+        <div class="preps n${Math.min(who.length, 9)}">${who.map(box).join('')}</div>`;
+    }
+    const g = D.st === 'g', rev = ph === 'dx-reveal', cards = this.hand(D.st);
     const res = rev ? this.dxScore() : null, ans = this.dxPick(), gs = this.dxGuesses();
     const teller = this.tn(D.st);
     const pickers = k => Object.keys(gs).map(Number).filter(i => gs[i] === k);
-    const strip = Array.from({ length: S.n }, (_, i) => `<span class="pill ${ph === 'dx-guess' && i !== D.st && gs[i] != null ? 'chk' : ''} ${i === D.st ? 'tl' : ''}" data-u="${i}" style="border-color:${col(i)}">${this.tn(i)} <span data-cnt="${this.score(i)}" data-ck="p${i}">${this.score(i)}</span></span>`).join('');
-    const hint = this.dxHint(), shown = rev && ans != null;
-    const hand = `<div class="hand ${shown ? 'revealed' : ''}" data-k="h${D.n}-${D.cards.join('.')}">${D.cards.map((id, k) => { const who = rev ? pickers(k).map((i, j) => `<span style="border-color:${col(i)};--i:${j}">${this.tn(i)}</span>`).join('') : ''; return `<button class="pic ${shown ? (k === ans ? 'right' : 'dim') : ''}" style="--d:${k}" data-zoom="${esc(id)}" aria-label="${k + 1}"><img src="${esc(cardSrc(id))}" alt="${k + 1} ${esc(cardName(id, L))}"><span class="no">${k + 1}</span>${shown && k === ans ? '<span class="tellmark" title="語り手の絵">★</span>' : ''}${who ? `<span class="who">${who}</span>` : ''}</button>`; }).join('')}</div>`;
+    const hint = this.dxHint(), shown = rev && ans != null, zl = esc(cards.join(','));
+    const hand = `<div class="hand ${shown ? 'revealed' : ''}" data-k="h${D.n}-${cards.join('.')}">${cards.map((id, k) => { const who = rev ? pickers(k).map((i, j) => `<span style="border-color:${col(i)};--i:${j}">${this.tn(i)}</span>`).join('') : ''; return `<button class="pic ${shown ? (k === ans ? 'right' : 'dim') : ''}" style="--d:${k}" data-zoom="${esc(id)}" data-zl="${zl}" aria-label="${k + 1}"><img src="${esc(cardSrc(id))}" alt="${k + 1} ${esc(cardName(id, L))}"><span class="no">${k + 1}</span>${shown && k === ans ? '<span class="tellmark" title="語り手の絵">★</span>' : ''}${who ? `<span class="who">${who}</span>` : ''}</button>`; }).join('')}</div>`;
     let state = '';
-    if (ph === 'dx-tell') state = `<div class="status"><span class="dot" style="background:${g ? 'var(--gold)' : col(D.st)}"></span>${teller}：${g ? '' : esc(ans != null ? tr('picked', L) : tr('picking', L))}</div><p class="note2">${esc(tr('dxRules', L))}</p>`;
-    if (ph === 'dx-guess') { const nA = Object.keys(gs).length, tot = S.n - (g ? 0 : 1); state = `<div class="status">${this.bi('guessNow')}</div><div class="meter"><i style="width:${tot ? nA / tot * 100 : 0}%"></i><span>${esc(tr('answered', L))}：${nA}／${tot}</span></div>`; }
+    if (ph === 'dx-guess') { const nA = Object.keys(gs).length, tot = S.n - (g ? 0 : 1); state = `<div class="status">${this.bi('guessNow')}</div><div class="meter"><i style="width:${tot ? nA / tot * 100 : 0}%"></i><span>${esc(tr('answered', L))}：${nA}／${tot}</span></div>${ans == null ? `<p class="msg">${g ? '語り手の絵を ⋯ の「手で入力」で選んでください' : esc(tr('noPickYet', L, { t: this.unitName(D.st) }))}</p>` : ''}`; }
     if (rev) {
       if (res) { const vk = res.extreme ? (res.right.length ? 'all' : 'none') : 'just'; state = `<div class="verdict v-${vk}">${esc(vk === 'all' ? tr('vAll', L) : vk === 'none' ? tr('vNone', L) : tr('vJust', L, { u: this.G() ? '人' : '班' }))}</div><div class="sum">${esc(tr('theAnswer', L, { k: res.ans + 1 }))}</div><div class="gains">${res.pts.filter(x => x.p).map((x, j) => `<span style="--c:${col(x.t)};--i:${j}">${this.tn(x.t)} ＋${x.p}</span>`).join('') || '—'}</div>`; }
       else state = `<p class="msg">${ans == null ? '語り手の絵が未入力です（⋯ の「手で入力」で選ぶ）' : '答えがまだありません'}</p>`;
     }
-    return `<div class="row" style="margin-top:0"><h2 style="margin:0">${this.bi('g2')}</h2><span class="pill" style="border-color:var(--gold)">${esc(tr('dxRound', L, { n: D.n }))}</span><span class="grow"></span><div class="pills" style="margin-left:auto">${strip}</div></div>
+    const left = this.order().filter(u => !D.told[u] && u !== D.st).length;
+    return `<div class="row" style="margin-top:0"><h2 style="margin:0">${this.bi('g2')}</h2><span class="pill" style="border-color:var(--gold)">${esc(tr('dxRound', L, { n: D.n }))}</span>${left ? `<span class="note">${esc(tr('leftN', L, { n: left }))}</span>` : ''}<span class="grow"></span><div class="pills" style="margin-left:auto">${strip(i => ph === 'dx-guess' && i !== D.st && gs[i] != null)}</div></div>
     <div class="dxwrap">${hand}
     <div class="side">
-      <div class="rule" data-k="r${D.n}-${D.rule}-${D.st}"><span class="k">${esc(tr('teller', L))}：${teller}　${esc(tr('rule', L))}</span><div class="ja">${this.biArr(RULES[D.rule])}</div></div>
+      <div class="rule" data-k="r${D.n}-${this.ruleOf(D.st)}-${D.st}"><span class="k">${esc(tr('teller', L))}：${teller}　${esc(tr('rule', L))}</span><div class="ja">${this.biArr(RULES[this.ruleOf(D.st)])}</div></div>
       <div class="hintbox"><div class="k">${this.bi('hint')}</div><div class="v ${hint ? '' : 'empty'}" id="hintv" data-k="${esc(hint)}">${esc(hint) || '…'}</div></div>
       ${state}
     </div></div>`;
   },
   c_dixit() {
-    const S = this.S, D = S.dx, ph = S.phase, rev = ph === 'dx-reveal', key = 'dx-' + D.n, gs = this.dxGuesses();
-    const st = this.order().map(i => `<button data-a="dst" data-v="${i}" class="${D.st === i ? 'on' : ''}" style="border-color:${i === 'g' ? 'var(--gold)' : col(i)}">${this.tn(i)}${D.told[i] ? ' ✓' : ''}</button>`).join('');
+    const S = this.S, D = S.dx, ph = S.phase, rev = ph === 'dx-reveal', prep = ph === 'dx-prep', key = 'dx-' + D.n, gs = this.dxGuesses();
+    const st = this.order().map(i => `<button data-a="dst" data-v="${i}" class="${!prep && D.st === i ? 'on' : ''}" style="border-color:${i === 'g' ? 'var(--gold)' : col(i)}">${this.tn(i)}${D.told[i] ? ' ✓' : ''}</button>`).join('');
+    const ans = D.mans[D.st];
     const manual = `<details class="more" ${this.manOpen ? 'open' : ''} id="dman"><summary>⋯</summary><div class="pop">
-      <div class="row"><span class="lab">語り手</span>${st}</div>
-      <div class="row"><button data-a="ddeal"${rev ? ' disabled' : ''}>6枚を配り直す</button><button data-a="drule"${rev ? ' disabled' : ''}>しばりを引き直す</button><button data-a="undo">直前の得点を取り消す</button></div>
-      <div class="lab">手で入力（端末のない班・語り手）</div>
-      <div class="vote"><span class="nm">語り手の絵</span>${[0, 1, 2, 3, 4, 5].map(k => `<button data-a="dans" data-v="${k}" class="${D.ans === k ? 'on' : ''}">${k + 1}</button>`).join('')}${D.ans != null ? '<button data-a="dans" data-v="-1">端末に戻す</button>' : ''}</div>
+      <div class="row"><span class="lab">語り手（このラウンド）</span>${st}</div>
+      <div class="row"><button data-a="ddeal"${prep ? '' : ' disabled'}>手札を配り直す</button><button data-a="drule"${prep ? '' : ' disabled'}>しばりを引き直す</button><button data-a="dprep"${prep ? ' disabled' : ''}>準備にもどる</button><button data-a="undo">直前の得点を取り消す</button></div>
+      <div class="row"><span class="lab">絵柄</span>${[['mix', '班ごとに交互'], ['orig', 'オリジナルだけ'], ['paint', '名画だけ']].map(([k, t]) => `<button data-a="dstyle" data-v="${k}" class="${S.dxStyle === k ? 'on' : ''}"${prep ? '' : ' disabled'}>${t}</button>`).join('')}</div>
+      ${prep ? '<div class="lab">手で入力は、ラウンドが始まってから（その班の語り手の絵・ヒント・答え）</div>' : `<div class="lab">手で入力（端末のない班・語り手）</div>
+      <div class="vote"><span class="nm">語り手の絵</span>${[0, 1, 2, 3, 4, 5].map(k => `<button data-a="dans" data-v="${k}" class="${ans === k ? 'on' : ''}">${k + 1}</button>`).join('')}${ans != null ? '<button data-a="dans" data-v="-1">端末に戻す</button>' : ''}</div>
       ${Array.from({ length: S.n }, (_, i) => i).filter(i => i !== D.st).map(i => `<div class="vote"><span class="nm"><span class="dot" style="background:${col(i)}"></span>${this.tn(i)}</span>${[0, 1, 2, 3, 4, 5].map(k => `<button data-a="dguess" data-v="${i},${k}" class="${gs[i] === k ? 'on' : ''}">${k + 1}</button>`).join('')}</div>`).join('')}
-      <div class="row"><label for="dhint">ヒントを手で入力</label><input id="dhint" data-in="hint" value="${esc(D.hint)}" autocomplete="off"></div></div></details>`;
-    return `<span class="lab">語り手：${this.tn(D.st)}</span><button data-a="tset" data-v="60" title="考える1分">⏱1分</button>
-      <span class="lab">進行</span><button data-a="dph" data-v="dx-tell" class="${ph === 'dx-tell' ? 'on' : ''}">1 選ぶ</button><button data-a="dph" data-v="dx-guess" class="${ph === 'dx-guess' ? 'on' : ''}">2 答える</button><button data-a="dph" data-v="dx-reveal" class="${rev ? 'on' : ''}">3 答え合わせ</button>
+      <div class="row"><label for="dhint">ヒントを手で入力</label><input id="dhint" data-in="hint" value="${esc(D.mhint[D.st] || '')}" autocomplete="off"></div>`}</div></details>`;
+    return `${prep ? '<button data-a="tset" data-v="180" title="準備3分">⏱3分</button>' : `<span class="lab">語り手：${this.tn(D.st)}</span><button data-a="tset" data-v="60" title="答える1分">⏱1分</button>`}
+      <span class="lab">進行</span><button data-a="dprep" class="${prep ? 'on' : ''}">1 準備</button><button data-a="dph" data-v="dx-guess" class="${ph === 'dx-guess' ? 'on' : ''}">2 答える</button><button data-a="dph" data-v="dx-reveal" class="${rev ? 'on' : ''}">3 答え合わせ</button>
       ${rev && this.dxScore() ? `<button data-a="dok">${this.done(key) ? '得点を更新' : '得点を確定'}</button>${this.done(key) ? '<button data-a="dnext">次のラウンド</button>' : ''}` : ''}
       <span class="lab last">${esc(S.last || '')}</span>${manual}${this.nextBtn()}`;
   },
@@ -1524,29 +1695,30 @@ const Host = {
       <div class="rank">${list.map((x, k) => { const vis = k >= n - shown; return `<div class="rk ${vis ? 'show' : 'hide'}${k === nextK && this.drumRow ? ' drum' : ''}${x.r === 1 && all ? ' win' : ''}" data-k="${x.i}-${vis ? 1 : 0}"><span class="rn">${vis ? esc(tr('rank', L, { n: x.r })) : '?'}</span><span class="b" style="${vis ? `width:${Math.max(18, x.s / mx * 100)}%;--c:${col(x.i)}` : ''}">${vis ? this.tn(x.i) : '？？？'}</span><span style="text-align:right">${vis ? esc(tr('pts', L, { n: x.s })) : ''}</span></div>`; }).join('')}</div>
       ${all ? `<div class="final"><div class="ja">${esc(tr('final1', L))}<br>${esc(tr('final2', L))}</div>${S.sub && S.sub !== L ? `<div class="sub">${esc(tr('final1', S.sub))} ${esc(tr('final2', S.sub))}</div>` : ''}</div>` : ''}`;
   },
+  /* ことばの物差し：上に数直線（点）、下に5つの区間ごとの列。ことばは折り返すので切れない */
   v_ruler() {
-    const S = this.S, L = this.L, ROW = 40;
-    const blocks = Object.keys(S.hist.ito).map(Number).sort((a, b) => a - b).map(r => {
-      const h = S.hist.ito[r], items = [].concat(...Object.values(h.items || {})).sort((a, b) => a.v - b.v);
+    const S = this.S, L = this.L;
+    const BANDS = [[1, 20, '#7fc8c6'], [21, 40, '#a8cf8e'], [41, 60, '#e9c24e'], [61, 80, '#ef9c5c'], [81, 100, '#e46f55']];
+    const pos = v => Math.min(99, Math.max(1, v));
+    const only = S.rround || 0;
+    const blocks = Object.keys(S.hist.ito).map(Number).sort((a, b) => a - b).filter(r => !only || r === only).map(r => {
+      const h = S.hist.ito[r], items = [].concat(...Object.values(h.items || {})).sort((a, b) => a.v - b.v || a.u - b.u);
       if (!items.length) return '';
-      /* ことばが重ならないように段をずらす */
-      const ends = [], placed = items.map((x, i) => {
-        const c = Math.min(97, Math.max(3, x.v)), w = (Array.from(x.w).length + String(x.v).length + 2) * 1.45, left = c - w / 2;
-        let row = ends.findIndex(e => e <= left - .8); if (row < 0) { if (ends.length < 7) row = ends.push(0) - 1; else row = ends.indexOf(Math.min(...ends)); }
-        ends[row] = c + w / 2;
-        return `<span class="rw" style="left:${c}%;top:${row * ROW}px;--c:${col(x.u)};--i:${i}"><b>${x.v}</b>${esc(x.w)}</span>`;
-      });
-      const top = ends.length * ROW + 6;
-      return `<div class="ruler"><div class="rt">${esc(tr('roundN', L, { n: r }))}・${this.biArr(ITO[h.tp] || ITO[0])}</div><div class="rax" style="height:${top + 34}px">${placed.join('')}<div class="line" style="top:${top}px"></div>${items.map(x => `<i class="rd" style="left:${Math.min(97, Math.max(3, x.v))}%;top:${top}px;--c:${col(x.u)}"></i>`).join('')}${[1, 25, 50, 75, 100].map(v => `<span class="tk" style="left:${Math.min(98, Math.max(2, v))}%;top:${top + 12}px">${v}</span>`).join('')}</div></div>`;
+      let k = 0;
+      const cols = BANDS.map(([lo, hi, c], j) => { const xs = items.filter(x => x.v >= lo && x.v <= hi); return `<div class="rcol" style="--b:${c}"><div class="rhead">${lo}〜${hi}${j === 0 ? `<small>${esc(tr('small', L).replace(/^1\s*[=　 ]*\s*/, ''))}</small>` : j === 4 ? `<small>${esc(tr('large', L).replace(/^100\s*[=　 ]*\s*/, ''))}</small>` : ''}</div>${xs.map(x => `<span class="rw" style="--c:${col(x.u)};--i:${k++}" data-k="${r}-${x.u}-${x.v}"><b>${x.v}</b><span>${esc(x.w)}</span></span>`).join('') || '<span class="rnone">—</span>'}</div>`; }).join('');
+      return `<div class="ruler"><div class="rt">${esc(tr('roundN', L, { n: r }))}・${this.biArr(ITO[h.tp] || ITO[0])}<span class="rn">${items.length}</span></div>
+        <div class="rax2"><div class="line"></div>${items.map(x => `<i class="rd" style="left:${pos(x.v)}%;--c:${col(x.u)}" title="${x.v} ${esc(x.w)}"></i>`).join('')}${[1, 20, 40, 60, 80, 100].map(v => `<span class="tk" style="left:${pos(v)}%">${v}</span>`).join('')}</div>
+        <div class="rcols">${cols}</div></div>`;
     }).join('');
     return `<h2>${this.bi('rulerT')}</h2><p class="lead">${this.bi('rulerD')}</p>${blocks || `<p class="note">${esc(tr('noHist', L))}</p>`}`;
   },
   v_hints() {
     const S = this.S, L = this.L, li = LANGS.indexOf(L);
     const vt = { just: tr('vJustS', L), all: tr('vAllS', L), none: tr('vNoneS', L) };
-    const items = Object.keys(S.hist.dx).map(Number).sort((a, b) => a - b).map((n, j) => {
+    const ns = Object.keys(S.hist.dx).map(Number).sort((a, b) => a - b), zl = esc(ns.map(n => S.hist.dx[n].card).join(','));
+    const items = ns.map((n, j) => {
       const h = S.hist.dx[n];
-      return `<div class="hc v-${h.v}" style="--i:${j}"><img src="${esc(cardSrc(h.card))}" alt="${esc(cardName(h.card, L))}" data-zoom="${esc(h.card)}"><div><div class="hk">${esc(tr('dxRound', L, { n }))}・${this.tn(h.st)}・${esc((RULES[h.rule] || RULES[0])[li])}</div><div class="hh">「${esc(h.hint || '—')}」</div><span class="vb">${esc(vt[h.v] || '')}</span></div></div>`;
+      return `<div class="hc v-${h.v}" style="--i:${j}"><img src="${esc(cardSrc(h.card))}" alt="${esc(cardName(h.card, L))}" data-zoom="${esc(h.card)}" data-zl="${zl}"><div><div class="hk">${esc(tr('dxRound', L, { n }))}・${this.tn(h.st)}・${esc((RULES[h.rule] || RULES[0])[li])}</div><div class="hh">「${esc(h.hint || '—')}」</div><span class="vb">${esc(vt[h.v] || '')}</span></div></div>`;
     }).join('');
     return `<h2>${this.bi('hintsT')}</h2><p class="lead">${this.bi('hintsD')}</p>${items ? `<div class="hcs">${items}</div>` : `<p class="note">${esc(tr('noHist', L))}</p>`}`;
   },
@@ -1554,6 +1726,7 @@ const Host = {
     const S = this.S, all = S.rank >= S.n, v = S.rview || 'rank';
     return `<button data-a="rnext"${all ? ' disabled' : ''}>${S.rank ? '次を発表' : '発表スタート（下位から）'}</button><button data-a="rall">全部表示</button><button data-a="rhide">隠す</button>
       <span class="lab">見る</span>${[['rank', '順位'], ['ruler', 'ことばの物差し'], ['hints', 'ヒント集']].map(([k, t]) => `<button data-a="rview" data-v="${k}" class="${v === k ? 'on' : ''}">${t}</button>`).join('')}
+      ${v === 'ruler' && Object.keys(S.hist.ito).length > 1 ? `<span class="lab">回</span>${[0].concat(Object.keys(S.hist.ito).map(Number).sort((a, b) => a - b)).map(r => `<button data-a="rround" data-v="${r}" class="${(S.rround || 0) === r ? 'on' : ''}">${r ? `第${r}回` : '両方'}</button>`).join('')}` : ''}
       <span class="lab last">${esc(S.last || '')}</span>${this.nextBtn()}`;
   },
   rankNext() {
@@ -1635,20 +1808,23 @@ const Host = {
       case 'iman': { const [u, s] = v.split(',').map(Number), k = I.round + ':' + I.rv; I.man[k] = (I.man[k] || []).concat([{ v: numOf(S.mode, I.round, u, s, S.seed), s, u, t: Net.now() }]); break; }
       case 'iback': I.man[I.round + ':' + I.rv] = []; this.clearSubs('pl'); break;
       case 'iok': this.itoCommit(); return;
-      case 'dst': D.st = v === 'g' ? 'g' : +v; delete D.mg[D.st]; D.ans = null; S.phase = 'dx-tell'; this.clearSubs(); fx = () => this.fxTeller(); break;
-      case 'ddeal': D.used = D.used.filter(x => !D.cards.includes(x)); newDeal(D); S.phase = 'dx-tell'; this.clearSubs(); fx = () => FX.sfx('whoosh'); break;
-      case 'drule': D.rule = (D.rule + 1 + Math.floor(Math.random() * (RULES.length - 1))) % RULES.length; fx = () => FX.sfx('flip'); break;
+      case 'dst': D.st = v === 'g' ? 'g' : +v; D.mg = {}; S.phase = 'dx-guess'; this.clearSubs('g'); fx = () => this.fxTeller(); break;
+      case 'dprep': if (S.phase === 'dx-prep') return; S.phase = 'dx-prep'; fx = () => this.fxPrep(); break;
+      case 'dstyle': if (S.dxStyle === v) return; S.dxStyle = v; dealHands(D, this.order(), v); this.clearSubs('g,p,h'); S.last = '絵柄を変えて配り直しました'; fx = () => FX.sfx('whoosh'); break;
+      case 'ddeal': dealHands(D, this.order(), S.dxStyle); S.phase = 'dx-prep'; this.clearSubs('g,p,h'); S.last = '手札を配り直しました'; fx = () => FX.sfx('whoosh'); break;
+      case 'drule': { const rs = shuffle(RULES.map((_, i) => i)); this.order().forEach((u, i) => { D.rules[u] = rs[i % rs.length]; }); fx = () => FX.sfx('flip'); break; }
+      case 'dstart': { const u = this.order().find(x => !D.told[x]); D.st = u === undefined ? this.order()[0] : u; D.mg = {}; S.phase = 'dx-guess'; this.clearSubs('g'); fx = () => this.fxTeller(); break; }
       case 'dph':
         if (v === 'dx-reveal' && S.phase !== 'dx-reveal') { this.suspense(); return; }
         if (S.phase === v) return;
         S.phase = v;
-        if (v === 'dx-guess') fx = () => { FX.sfx('whoosh'); const h = this.dxHint(); FX.splash({ big: this.bi('sGuess'), sub: h ? '「' + esc(h) + '」' : '', ms: 1500 }); };
+        if (v === 'dx-guess') fx = () => this.fxTeller();
         break;
       case 'dguess': { const [i, k] = v.split(',').map(Number); if (D.mg[i] === k) delete D.mg[i]; else D.mg[i] = k; this.manOpen = true; break; }
-      case 'dans': D.ans = +v < 0 ? null : +v; this.manOpen = true; break;
+      case 'dans': if (+v < 0) delete D.mans[D.st]; else D.mans[D.st] = +v; this.manOpen = true; break;
       case 'dok': {
         const r = this.dxScore(); if (!r) return; D.told[D.st] = true;
-        S.hist.dx[D.n] = { st: D.st, rule: D.rule, hint: this.dxHint(), card: D.cards[r.ans], v: r.extreme ? (r.right.length ? 'all' : 'none') : 'just' };
+        S.hist.dx[D.n] = { st: D.st, rule: this.ruleOf(D.st), hint: this.dxHint(), card: this.hand(D.st)[r.ans], v: r.extreme ? (r.right.length ? 'all' : 'none') : 'just' };
         this.commit('dx-' + D.n, r.pts, `② 第${D.n}ラウンドの得点を確定`);
         FX.sfx('good'); r.pts.filter(x => x.p).forEach(x => FX.float($(`.pills [data-u="${x.t}"]`), '+' + x.p, col(x.t)));
         return;
@@ -1656,12 +1832,13 @@ const Host = {
       case 'dnext': {
         D.n++; const order = this.order();
         const cur = order.indexOf(D.st); D.st = order.slice(cur + 1).concat(order.slice(0, cur + 1)).find(x => !D.told[x]); if (D.st === undefined) { D.told = {}; D.st = order[(cur + 1) % order.length]; }
-        newDeal(D); S.phase = 'dx-tell'; this.manOpen = false; this.clearSubs(); fx = () => this.fxTeller(); break;
+        D.mg = {}; S.phase = 'dx-guess'; this.manOpen = false; this.clearSubs('g'); fx = () => this.fxTeller(); break;
       }
       case 'rnext': this.rankNext(); return;
       case 'rall': S.rview = 'rank'; if (S.rank >= S.n) return; S.rank = S.n; fx = () => this.fxWin(); break;
       case 'rhide': S.rank = 0; S.rview = 'rank'; break;
       case 'rview': if (S.rview === v) return; S.rview = v; fx = () => FX.sfx('whoosh'); break;
+      case 'rround': S.rround = +v; break;
       case 'undo': this.undo(); return;
       default: return;
     }
@@ -1683,7 +1860,7 @@ const Host = {
   bind() {
     const app = $('#app');
     app.onclick = e => {
-      const z = e.target.closest('[data-zoom]'); if (z) { zoom(z.dataset.zoom, this.L); return; }
+      const z = e.target.closest('[data-zoom]'); if (z) { zoom(z.dataset.zoom, this.L, (z.dataset.zl || '').split(',').filter(Boolean)); return; }
       const g = e.target.closest('[data-go]'); if (g) { this.go(g.dataset.go); return; }
       const b = e.target.closest('[data-a]'); if (b && !b.disabled) this.act(b.dataset.a, b.dataset.v);
     };
@@ -1701,7 +1878,7 @@ const Host = {
       if (el.dataset.in === 'pin') { S.pin = el.value; this.lastPub = ''; this.pinBad = null; this.save(); }
       else if (el.dataset.in === 'name') { S.names[+el.dataset.v] = el.value; this.save(); this.schedulePush(); }
       else if (el.dataset.in === 'guest') { S.guest = el.value; this.save(); this.schedulePush(); }
-      else if (el.dataset.in === 'hint') { S.dx.hint = el.value; this.save(); this.schedulePush(); const h = $('#hintv'); if (h) h.textContent = this.dxHint() || '…'; }
+      else if (el.dataset.in === 'hint') { S.dx.mhint[S.dx.st] = el.value; this.save(); this.schedulePush(); const h = $('#hintv'); if (h) h.textContent = this.dxHint() || '…'; }
     };
     if (this.bound) return;
     this.bound = true;
@@ -1713,7 +1890,7 @@ const Host = {
       const t = e.target, k = e.key, inField = t && t.closest && t.closest('input,select,textarea');
       if (inField) return;
       const go = [' ', 'Enter', 'ArrowRight', 'PageDown'].includes(k);
-      if ($('#zoom').classList.contains('on')) { if (go || k === 'Escape') { e.preventDefault(); $('#zoom').classList.remove('on'); } return; }
+      if (Zoom.isOpen()) return;
       if (FX.open()) { if (go || k === 'Escape') { e.preventDefault(); FX.skip(); } return; }
       if (go) { if (e.repeat) { e.preventDefault(); return; } if ((k === ' ' || k === 'Enter') && t && t.closest && t.closest('button,summary,[role=button]')) return; if (k === 'Enter' && t && t.closest && t.closest('a')) return; e.preventDefault(); this.act('next'); return; }
       if (k === 'Escape') { this.act('closeset'); document.querySelectorAll('details.more[open]').forEach(d => { d.open = false; }); return; }
@@ -1741,7 +1918,8 @@ const Player = {
   phKey(p) { if (!p) return ''; const g = p.game || {}; return [p.phase, g.r, g.n, g.tp, g.rv, g.st].join(':'); },
   async poll() {
     if (!Dev.room) return;
-    const r = await Net.call({ action: 'state', room: Dev.room, client: Dev.client, v: this.ver });
+    const q = { action: 'state', room: Dev.room, client: Dev.client, v: this.ver }; if (this.me && this.me.u != null) q.u = this.me.u;
+    const r = await Net.call(q);
     if (!r || !r.ok) { this.conn = 'bad'; this.err = r && r.error; this.renderConn(); return false; }
     this.conn = Net.mode === 'gas' ? 'ok' : 'local';
     let changed = false, flash = false;
@@ -1762,8 +1940,8 @@ const Player = {
     let t = '';
     if (ph === 'ito-think') t = tr('fNew', L);
     else if (ph === 'ito-reveal') t = g.rv === -1 || g.rv === me.u ? tr('fRev', L) : '';
-    else if (ph === 'dx-tell') t = g.st === me.u ? tr(p.mode === 'group' ? 'youTellerP' : 'youTeller', L) : tr('fRound', L);
-    else if (ph === 'dx-guess') t = g.st === me.u ? '' : tr('sGuess', L);
+    else if (ph === 'dx-prep') t = tr('sPrep', L);
+    else if (ph === 'dx-guess') t = g.st === me.u ? tr(p.mode === 'group' ? 'youTellerP' : 'youTeller', L) : tr('sGuess', L);
     else if (ph === 'result') t = tr('sResult', L);
     if (!t) return;
     FX.buzz(70); FX.splash({ big: esc(t), cls: 'mini', color: col(me.u), ms: 1100 });
@@ -1852,9 +2030,20 @@ const Player = {
     const L = this.L, i = LANGS.indexOf(L);
     return `<div class="ptopic"><div class="k">${esc(tr('roundN', L, { n: r }))}・${esc(tr('topic', L))}</div><div class="v">${esc(tp[i])}</div>${L !== 'ja' ? `<div class="sub">${esc(tp[0])}</div>` : ''}<div class="scale" style="font-size:13px"><span>${esc(tr('small', L))}</span><i class="therm"></i><span>${esc(tr('large', L))}</span></div></div>`;
   },
+  /* ito：自分の班の列（スクリーンが遠くて見えなくても、手元で確かめられる） */
+  laneBox(g, me) {
+    const L = this.L, grp = this.pub.mode === 'group', ls = g.lanes || [];
+    const l = ls.find(x => x.u === (grp ? -1 : me.u)) || ls.find(x => x.u === g.rv) || null;
+    if (!l) return '';
+    const vals = l.c.map(x => x[0]), ok = lis(vals), pts = itoPts(vals), perfect = vals.length > 0 && ok === vals.length;
+    const name = l.u >= 0 ? this.unitName(l.u) : tr('sAll', L).replace(/！|!/g, '');
+    const cards = l.c.map((x, k) => { const ng = k > 0 && x[0] < l.c[k - 1][0], mine = x[2] === me.u && x[3] === me.s; return `<div class="lc ${ng ? 'ng' : ''} ${mine ? 'me' : ''}" style="--c:${col(x[2])};--i:${k}" data-k="${x[2]}-${x[3]}-${x[0]}"><b>${x[0]}</b>${x[1] ? `<span>${esc(x[1])}</span>` : ''}</div>`; }).join('');
+    return `<div class="plane" style="--c:${l.u >= 0 ? col(l.u) : 'var(--gold)'}"><div class="plh"><span>${esc(tr('myLane', L, { u: name }))}</span>${vals.length ? `<span class="plp ${perfect ? 'perfect' : ''}" data-k="${pts}-${perfect}">${perfect ? esc(tr('perfect', L)) + ' ' : ''}${esc(tr('pts', L, { n: pts }))}<small>${esc(tr('correctN', L, { a: ok, b: vals.length }))}</small></span>` : ''}</div><div class="lcs">${cards || `<span class="note">${esc(tr('laneWait', L))}</span>`}</div></div>`;
+  },
   hand(cards, opts) {
     const L = this.L;
-    return `<div class="choose" data-k="${esc(cards.join('.'))}">${cards.map((id, k) => `<div class="pw" style="--d:${k}"><button class="pic ${opts.sel === k ? 'sel' : ''} ${opts.right != null ? (k === opts.right ? 'right' : 'dim') : ''}" data-p="${opts.act || 'zoom'}" data-v="${k}" data-id="${esc(id)}" aria-label="${k + 1}"${opts.disabled ? ' disabled' : ''}><img src="${esc(cardSrc(id))}" alt="${k + 1}"><span class="no">${k + 1}</span>${opts.right === k ? '<span class="tellmark">★</span>' : ''}</button>${opts.act ? `<button class="zb" data-p="zoom" data-id="${esc(id)}" aria-label="${esc(tr('zoomL', L))}">⤢</button>` : ''}</div>`).join('')}</div>`;
+    const zl = esc(cards.join(','));
+    return `<div class="choose" data-k="${esc(cards.join('.'))}">${cards.map((id, k) => `<div class="pw" style="--d:${k}"><button class="pic ${opts.sel === k ? 'sel' : ''} ${opts.right != null ? (k === opts.right ? 'right' : 'dim') : ''}" data-p="${opts.act || 'zoom'}" data-v="${k}" data-id="${esc(id)}" data-zl="${zl}" aria-label="${k + 1}"${opts.disabled ? ' disabled' : ''}><img src="${esc(cardSrc(id))}" alt="${k + 1}"><span class="no">${k + 1}</span>${opts.right === k ? '<span class="tellmark">★</span>' : ''}</button>${opts.act ? `<button class="zb" data-p="zoom" data-id="${esc(id)}" data-zl="${zl}" aria-label="${esc(tr('zoomL', L))}">⤢</button>` : ''}</div>`).join('')}</div>`;
   },
   v_game() {
     const L = this.L, p = this.pub, me = this.me, g = p.game || {}, grp = p.mode === 'group', ph = p.phase;
@@ -1871,16 +2060,30 @@ const Player = {
       let out = head + this.topicBox(tp, g.r || 1) + this.numberBox(v);
       if (ph === 'ito-reveal') {
         const mineTurn = g.rv === -1 || g.rv === me.u;
+        out += this.laneBox(g, me);
         out += mineTurn ? `<div class="playbox">${me.pl ? `<p class="okmsg">${esc(tr('played', L))} ✓（${v}）</p><button data-p="unplay"${this.busy ? ' disabled' : ''}>${esc(tr('undoPlay', L))}</button>` : `<button class="pri bigbtn playbtn" data-p="play"${this.busy === 'play' ? ' disabled' : ''}>${esc(tr(this.busy === 'play' ? 'sending' : 'play', L))}</button><p class="note">${esc(tr('playD', L))}</p>`}</div>` : `<p class="wait">${esc(tr('notYourTurn', L))}</p>`;
       }
       out += `<h3>${esc(tr('yourWord', L))}</h3><div class="field"><input id="pWord" value="${esc(me.w || '')}" maxlength="30" autocomplete="off" enterkeyhint="send" placeholder="${esc(tr('wordPh', L))}"><button data-p="word"${this.busy === 'word' ? ' disabled' : ''}>${esc(tr(this.busy === 'word' ? 'sending' : 'send', L))}</button></div>${me.w ? `<p class="okmsg">${esc(tr('sent', L))}：${esc(me.w)}</p>` : ''}`;
       return out + `<p class="note">${esc(tr('itoRules', L))}</p>`;
     }
     if (ph.startsWith('dx')) {
-      const isTeller = g.st === me.u, rule = RULES[g.rule] || RULES[0], i = LANGS.indexOf(L);
+      const i = LANGS.indexOf(L), ruleBox = r => `<div class="ptopic"><div class="k">${esc(tr('rule', L))}</div><div class="v">${esc((RULES[r] || RULES[0])[i])}</div>${L !== 'ja' ? `<div class="sub">${esc((RULES[r] || RULES[0])[0])}</div>` : ''}</div>`;
+      const hintIn = () => `<h3>${esc(tr('hint', L))}</h3><div class="field"><input id="pHint" value="${esc(me.h || '')}" maxlength="30" autocomplete="off" enterkeyhint="send" placeholder="${esc(tr('hintPh', L))}"><button data-p="hint"${this.busy === 'hint' ? ' disabled' : ''}>${esc(tr(this.busy === 'hint' ? 'sending' : 'send', L))}</button></div>${me.h ? `<p class="okmsg">${esc(tr('sent', L))}：${esc(me.h)}</p>` : ''}`;
+      /* 準備：全員が語り手。自分の班の6枚から選び、ヒントを書く（班で1つ。班の全員に同じものが見える） */
+      if (ph === 'dx-prep' || ph === 'dx-tell') {
+        const mine = (g.prep || [])[me.u] || { c: g.cards || [], r: g.rule };
+        let out = head + `<div class="tellban" style="--c:${col(me.u)}">★ ${esc(tr('sPrep', L))}</div>` + ruleBox(mine.r);
+        if (me.p != null && me.h) out += `<p class="okmsg big">✓ ${esc(tr('prepDone', L))}</p>`;
+        out += `<h3>${esc(tr('pickSecret', L))}</h3>${grp ? '' : `<p class="note">${esc(tr('teamPick', L))}</p>`}`;
+        if (me.p != null) out += `<p class="okmsg" data-k="p${me.p}">${esc(tr('teamPickK', L, { k: me.p + 1 }))}</p>`;
+        out += this.hand(mine.c || [], { act: 'pick', sel: me.p });
+        return out + hintIn() + `<p class="note">${esc(tr('tellerHow', L))}</p>`;
+      }
+      const isTeller = g.st === me.u;
       let out = head + `<p class="note">${esc(tr('dxRound', L, { n: g.n || 1 }))}・${esc(tr('teller', L))}：${esc(this.unitName(g.st))}</p>`;
-      out += `<div class="ptopic"><div class="k">${esc(tr('rule', L))}</div><div class="v">${esc(rule[i])}</div>${L !== 'ja' ? `<div class="sub">${esc(rule[0])}</div>` : ''}</div>`;
-      if (g.hint && !isTeller) out += `<div class="ptopic" style="background:var(--coral)"><div class="k">${esc(tr('hint', L))}</div><div class="v">${esc(g.hint)}</div></div>`;
+      if (isTeller && ph === 'dx-guess') out += `<div class="tellban" style="--c:${col(me.u)}">★ ${esc(tr(grp ? 'youTellerP' : 'youTeller', L))}</div>`;
+      out += ruleBox(g.rule);
+      if (g.hint) out += `<div class="ptopic" style="background:var(--coral)"><div class="k">${esc(tr('hint', L))}</div><div class="v">${esc(g.hint)}</div></div>`;
       if (ph === 'dx-reveal') {
         const res = g.res || {}, gs = res.gs || {}, my = gs[me.u], pt = (res.pts || []).filter(x => x.t === me.u).reduce((a, x) => a + x.p, 0);
         if (!isTeller && my != null && res.ans != null) { const ok = my === res.ans; out += `<div class="rescard ${ok ? 'ok' : 'ng'}"><div class="re">${ok ? '🎉' : '💦'}</div><div class="rt">${esc(ok ? tr('right', L) : tr('wrong', L))}</div><div class="rp">＋${pt}</div></div>`; }
@@ -1889,15 +2092,15 @@ const Player = {
         return out + this.hand(g.cards || [], { right: res.ans, sel: isTeller ? me.p : my });
       }
       if (isTeller) {
-        out = out.replace('<div class="ptopic">', `<div class="tellban" style="--c:${col(me.u)}">★ ${esc(tr(grp ? 'youTellerP' : 'youTeller', L))}</div><div class="ptopic">`);
-        out += `<h3>${esc(tr('pickSecret', L))}</h3>${grp ? '' : `<p class="note">${esc(tr('teamPick', L))}</p>`}${g.picked && me.p == null ? `<p class="okmsg">${esc(tr('teamPicked', L))}</p>` : ''}` + this.hand(g.cards || [], { act: 'pick', sel: me.p });
-        out += `<h3>${esc(tr('hint', L))}</h3><div class="field"><input id="pHint" value="${esc(me.h || '')}" maxlength="30" autocomplete="off" enterkeyhint="send" placeholder="${esc(tr('hintPh', L))}"><button data-p="hint"${this.busy === 'hint' ? ' disabled' : ''}>${esc(tr(this.busy === 'hint' ? 'sending' : 'send', L))}</button></div>${me.h ? `<p class="okmsg">${esc(tr('sent', L))}：${esc(me.h)}</p>` : g.hint && !grp ? `<p class="okmsg">${esc(tr('teamHint', L, { h: g.hint }))}</p>` : ''}<p class="note">${esc(tr('tellerHow', L))}</p>`;
-        if (ph === 'dx-guess') out += `<p class="wait">${esc(tr('othersGuess', L))}</p>`;
+        out += `<p class="wait">${esc(tr('myTurn', L))}</p>`;
+        /* 準備で選び忘れたときだけ、ここで選べる */
+        if (me.p == null) out += `<h3>${esc(tr('pickSecret', L))}</h3>` + this.hand(g.cards || [], { act: 'pick', sel: me.p });
+        else out += `<p class="okmsg">${esc(tr('teamPickK', L, { k: me.p + 1 }))}</p>` + this.hand(g.cards || [], { sel: me.p });
+        if (!g.hint) out += hintIn();
         return out;
       }
-      if (ph === 'dx-tell') return out + `<p class="wait">${esc(tr('waitHint', L, { t: this.unitName(g.st) }))}<span class="dots3"><i></i><i></i><i></i></span></p>` + this.hand(g.cards || [], {});
       out += `<h2>${esc(tr('guessNow', L))}</h2>${grp ? '' : `<p class="note">${esc(tr('teamAnswer', L))}</p>`}`;
-      if (me.g != null) out += `<p class="okmsg" data-k="g${me.g}">${esc(tr('myAns', L, { k: me.g + 1 }))}</p>`;
+      if (me.g != null) out += `<p class="okmsg" data-k="g${me.g}">${esc(tr(grp ? 'myAns' : 'teamAns', L, { k: me.g + 1 }))}</p>`;
       return out + this.hand(g.cards || [], { act: 'guess', sel: me.g });
     }
     return head;
@@ -1925,7 +2128,7 @@ const Player = {
         case 'unplay': this.send('unplay'); return;
         case 'pick': this.me.p = +v; FX.buzz(30); render(); this.send('pick', +v); return;
         case 'guess': { const nv = this.me.g === +v ? '' : +v; this.me.g = nv === '' ? null : nv; FX.buzz(30); render(); this.send('guess', nv); return; }
-        case 'zoom': zoom(b.dataset.id, this.L); return;
+        case 'zoom': zoom(b.dataset.id, this.L, (b.dataset.zl || '').split(',').filter(Boolean)); return;
       }
     };
     app.onchange = e => { if (e.target.id === 'pLang') { Dev.lang = e.target.value; devSave(); render(); } };

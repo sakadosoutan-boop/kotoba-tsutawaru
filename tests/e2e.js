@@ -164,6 +164,11 @@ async function syncedFlow(browser, base) {
     await until(scr, () => document.querySelectorAll('.lanes .lane').length === 3);
     for (const p of [A, B]) { await until(p, () => !!document.querySelector('[data-p=play]')); await p.click('[data-p=play]'); }
     await until(scr, () => [0, 1].every(i => document.querySelectorAll('.lanes .lane')[i].querySelectorAll('.card').length === 1));
+    /* 生徒の端末にも、自分の班の列（数字・ことば・得点）が出る */
+    await until(A, () => document.querySelectorAll('.plane .lc').length === 1 && /15/.test(document.querySelector('.plane .plp').textContent));
+    assert.match(await text(A, '.plane'), /まあまあの晴れ/);
+    await A.waitForTimeout(900);
+    await A.shot('3b-ito-lane');
     await until(scr, () => /得点を確定/.test(document.querySelector('#next').textContent));
     await noSplash(scr);
     await scr.shot('3b-ito-lanes');
@@ -174,40 +179,69 @@ async function syncedFlow(browser, base) {
     assert.deepStrictEqual(await scr.evaluate(() => [Host.score(0), Host.score(1)]), [15, 15]);
   });
 
-  /* ---------- ② ディクシット ---------- */
-  let cardsOnScreen;
-  await step('②：語り手（1班）の端末にだけ「選ぶ」が出る。ほかはヒント待ち', async () => {
+  /* ---------- ② ディクシット（全員がいっせいに準備 → 1班ずつ当てる） ---------- */
+  await step('②：準備 → どの班の端末にも、自分の班の6枚（同じ絵柄）と「選ぶ」が出る', async () => {
     await scr.click('#tabs a[href="#/screen/dixit"]');
-    await scr.waitForSelector('.hand .pic');
-    cardsOnScreen = await scr.$$eval('.hand .pic img', els => els.map(e => e.getAttribute('src')));
-    await until(A, () => !!document.querySelector('[data-p=pick]'));
-    await until(B, () => /is choosing a picture/.test(document.querySelector('#app').textContent));
-    await until(B, () => document.querySelectorAll('.choose img').length === 6).catch(async e => { console.log(await B.innerHTML('main')); throw e; });
-    const studCards = await B.$$eval('.choose img', els => els.map(e => e.getAttribute('src')));
-    assert.deepStrictEqual(studCards, cardsOnScreen, '同じ6枚');
-    await until(scr, () => /選んでいます/.test(document.querySelector('#app').textContent));
-    assert.match(await text(scr, '#next'), /語り手が絵を選ぶのを待っています/);
-    assert.ok(await scr.$eval('#next', b => b.disabled), '語り手が選ぶまで「次へ」は押せない');
+    await until(scr, () => document.querySelectorAll('.prep').length === 3);
+    for (const [p, u] of [[A, 0], [B, 1], [C, 2]]) {
+      await until(p, () => document.querySelectorAll('[data-p=pick]').length === 6);
+      const mine = await p.$$eval('.choose .pic img', els => els.map(e => e.getAttribute('src')));
+      const hand = await scr.evaluate(u => Host.hand(u).map(id => cardSrc(id)), u);
+      assert.deepStrictEqual(mine, hand, `${u + 1}班の6枚`);
+      assert.strictEqual(new Set(mine.map(x => x.split('.').pop())).size, 1, '1つの手札は同じ絵柄');
+    }
   });
-  await step('②：語り手が絵を選びヒントを送ると、スクリーンに「選択済み」とヒントが出る（絵は出ない）', async () => {
+  await step('②：準備 → 絵とヒントを決めた班がスクリーンに出る（絵・ヒントは出ない）', async () => {
     await A.click('[data-p=pick][data-v="2"]');
-    gas.advance(3);   // ことば・ヒントの連投間隔（モックの時計を進める）
+    gas.advance(3);
     await A.fill('#pHint', 'ひとりで待つ夜'); await A.click('[data-p=hint]');
-    await until(scr, () => /選択済み/.test(document.querySelector('#app').textContent) && document.querySelector('#hintv').textContent === 'ひとりで待つ夜');
-    await until(B, () => /ひとりで待つ夜/.test(document.querySelector('#app').textContent));
-    assert.strictEqual(await scr.$$eval('.pic.right', e => e.length), 0);
-    await until(scr, () => /答えを受け付ける/.test(document.querySelector('#next').textContent) && !document.querySelector('#next').disabled);
-    await A.shot('4-dx-teller'); await scr.shot('4-dx-tell');
+    await B.click('[data-p=pick][data-v="0"]');
+    gas.advance(3);
+    await B.fill('#pHint', 'しずかな朝'); await B.click('[data-p=hint]');
+    await C.click('[data-p=pick][data-v="1"]');
+    await until(scr, () => /（準備 2／3）/.test(document.querySelector('#next').textContent));
+    await until(scr, () => document.querySelectorAll('.prep.ok').length === 2);
+    assert.ok(!(await text(scr, '#app')).includes('ひとりで待つ夜'), 'ヒントはまだスクリーンに出ない');
+    assert.ok(!(await text(B, '#app')).includes('ひとりで待つ夜'), 'ほかの班のヒントは端末にも出ない');
+    await until(A, () => /準備OK/.test(document.querySelector('#app').textContent));
+    await noSplash(scr);
+    await scr.shot('4-dx-prep'); await A.shot('4-dx-prep');
   });
-  await step('②：答えを受け付ける → 2班は当たり・3班ははずれ。答えた班に ✓', async () => {
-    await scr.click('[data-a=dph][data-v="dx-guess"]');
-    await until(B, () => !!document.querySelector('[data-p=guess]'));
+  await step('②：第1ラウンド（語り手 1班）→ ヒントが出て、2班・3班が答える。班の答えは班で1つ', async () => {
+    await scr.click('#next');
+    await until(B, () => !!document.querySelector('[data-p=guess]') && /ひとりで待つ夜/.test(document.querySelector('#app').textContent));
+    await until(A, () => /あなたの班の番|ほかの班が当てようと/.test(document.querySelector('#app').textContent));
+    assert.strictEqual(await A.$$eval('[data-p=guess]', e => e.length), 0, '語り手の班は答えない');
     await B.click('[data-p=guess][data-v="2"]');
     await until(C, () => !!document.querySelector('[data-p=guess]'));
     await C.click('[data-p=guess][data-v="4"]');
     await until(scr, () => /2／2/.test(document.querySelector('#app').textContent));
     assert.match(await text(scr, '#next'), /答え合わせ！（2／2）/);
+    await until(B, () => /班の答え：3番|Your team’s answer: No\. 3/.test(document.querySelector('#app').textContent));
     await C.shot('5-dx-guess'); await scr.shot('5-dx-guess');
+  });
+  await step('拡大：絵を押すと拡大し、← → で同じ手札の次の絵へ。Esc で閉じる', async () => {
+    await noSplash(scr);
+    await scr.click('.hand .pic >> nth=0');
+    await until(scr, () => document.querySelector('#zoom').classList.contains('on') && document.querySelectorAll('#zs figure').length === 6);
+    assert.match(await text(scr, '#zcap'), /1 \/ 6/);
+    await scr.keyboard.press('ArrowRight');
+    await until(scr, () => /2 \/ 6/.test(document.querySelector('#zcap').textContent));
+    assert.strictEqual(await scr.evaluate(() => Host.S.phase), 'dx-guess', '拡大中の → は「次へ」にならない');
+    await scr.waitForTimeout(900);
+    await scr.shot('5b-zoom');
+    await scr.keyboard.press('Escape');
+    await until(scr, () => !document.querySelector('#zoom').classList.contains('on'));
+    /* 生徒の端末：⤢ で拡大し、横にスワイプ（スクロール）すると次の絵 */
+    await C.click('.zb >> nth=2');
+    await until(C, () => document.querySelector('#zoom').classList.contains('on'));
+    assert.match(await text(C, '#zcap'), /3 \/ 6/);
+    await C.evaluate(() => { const z = document.querySelector('#zs'); z.scrollLeft = z.clientWidth * 4; z.dispatchEvent(new Event('scroll')); });
+    await until(C, () => /5 \/ 6/.test(document.querySelector('#zcap').textContent));
+    await C.waitForTimeout(900);
+    await C.shot('5c-zoom');
+    await C.click('.zx');
+    await until(C, () => !document.querySelector('#zoom').classList.contains('on'));
   });
   await step('②：答え合わせ → 「ちょうどいい」。語り手と当てた班に＋3。生徒の端末にも結果', async () => {
     await scr.click('[data-a=dph][data-v="dx-reveal"]');
@@ -221,11 +255,12 @@ async function syncedFlow(browser, base) {
     const sc = await scr.evaluate(() => [0, 1, 2].map(i => Host.score(i)));
     assert.deepStrictEqual(sc, [18, 18, 0]);
   });
-  await step('②：次のラウンド → 語り手は2班、生徒の選択は消える', async () => {
+  await step('②：次のラウンド → 語り手は2班。準備しておいたヒントがすぐ出て、班の答えは消える', async () => {
     await scr.click('[data-a=dnext]');
-    await until(B, () => !!document.querySelector('[data-p=pick]'));
-    assert.strictEqual(await B.$$eval('.pic.sel', e => e.length), 0);
-    await until(A, () => /Team 2|2班/.test(document.querySelector('#app').textContent) && !document.querySelector('[data-p=pick]'));
+    await until(A, () => !!document.querySelector('[data-p=guess]') && /しずかな朝/.test(document.querySelector('#app').textContent));
+    assert.strictEqual(await A.$$eval('.pic.sel', e => e.length), 0);
+    await until(B, () => /Your team’s round|あなたの班の番/.test(document.querySelector('#app').textContent));
+    await until(scr, () => document.querySelector('#hintv').textContent === 'しずかな朝');
   });
   await step('タイマー：スクリーンで始めると生徒の端末にも残り時間', async () => {
     await scr.selectOption('#tpre', '60');
@@ -274,6 +309,13 @@ async function localFlow(browser, base) {
     await until(scr, () => /この端末だけ/.test(document.querySelector('#conn').textContent));
     await closeSet(scr);
     await scr.click('[data-go=dixit]');
+    await until(scr, () => document.querySelectorAll('.prep').length === 6);
+    await noSplash(scr);
+    assert.match(await text(scr, '#next'), /第1ラウンドへ（準備 0／6）/);
+    await scr.click('#next');
+    await until(scr, () => Host.S.phase === 'dx-guess');
+    assert.ok(await scr.$eval('#next', b => b.disabled), '語り手の絵が決まるまで答え合わせはできない');
+    await noSplash(scr);
     await scr.click('#dman summary');
     await scr.click('[data-a=dans][data-v="0"]');
     await scr.click('[data-a=dguess][data-v="1,0"]');
@@ -303,7 +345,7 @@ async function localFlow(browser, base) {
     assert.strictEqual(await scr.evaluate(() => Host.S.dx.n), 1);
     await scr.waitForTimeout(400);
     await scr.click('#next');
-    await until(scr, () => Host.S.dx.n === 2 && Host.S.phase === 'dx-tell');
+    await until(scr, () => Host.S.dx.n === 2 && Host.S.phase === 'dx-guess' && Host.S.dx.st === 1);
   });
   assert.deepStrictEqual(scr.errors, []);
   await ctx.close();
@@ -386,7 +428,7 @@ async function groupFlow(browser, base) {
     await until(scr, () => /全員 ＋15点/.test(document.querySelector('#app').textContent));
     assert.deepStrictEqual(await scr.evaluate(() => [0, 1, 2].map(i => Host.score(i))), [15, 15, 15]);
     await scr.click('#tabs a[href="#/screen/dixit"]');
-    await until(ps[0], () => /あなたが語り手/.test(document.querySelector('#app').textContent));
+    await until(ps[0], () => /全員が語り手/.test(document.querySelector('#app').textContent) && document.querySelectorAll('[data-p=pick]').length === 6);
     await ps[0].screenshot({ path: path.join(SHOTS, 'group-teller.png') });
     for (const p of ps) { assert.deepStrictEqual(p.errors, []); await p.context().close(); }
   });
