@@ -759,6 +759,13 @@ const PAINT = {
   ophelia: ['ミレイ「オフィーリア」', 'Millais, Ophelia', 'Millais, Ophélie'],
   shalott: ['ウォーターハウス「シャロットの女」', 'Waterhouse, The Lady of Shalott', 'Waterhouse, La Dame de Shalott'],
   sunflowers: ['ゴッホ「ひまわり」', 'Van Gogh, Sunflowers', 'Van Gogh, Les Tournesols'],
+  starry: ['ゴッホ「星月夜」', 'Van Gogh, The Starry Night', 'Van Gogh, La Nuit étoilée'],
+  crows: ['ゴッホ「カラスのいる麦畑」', 'Van Gogh, Wheatfield with Crows', 'Van Gogh, Champ de blé aux corbeaux'],
+  almond: ['ゴッホ「花咲くアーモンドの木の枝」', 'Van Gogh, Almond Blossom', 'Van Gogh, Amandier en fleurs'],
+  comp7: ['カンディンスキー「コンポジションⅦ」', 'Kandinsky, Composition VII', 'Kandinsky, Composition VII'],
+  isle: ['ベックリン「死の島」', 'Böcklin, Isle of the Dead', 'Böcklin, L’Île des morts'],
+  mondrian: ['モンドリアン「赤・青・黄のコンポジション」', 'Mondrian, Composition with Red, Blue and Yellow', 'Mondrian, Composition en rouge, bleu et jaune'],
+  nocturne: ['ホイッスラー「黒と金色のノクターン―落下する花火」', 'Whistler, Nocturne in Black and Gold – The Falling Rocket', 'Whistler, Nocturne en noir et or – La fusée qui retombe'],
 };
 const CARDS = ART.map(id => ({ id, f: id + '.svg', name: null })).concat(Object.keys(PAINT).map(id => ({ id, f: id + '.jpg', name: PAINT[id] })));
 const CMAP = Object.fromEntries(CARDS.map(c => [c.id, c]));
