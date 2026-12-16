@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><defs>
+<linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121a31"/><stop offset="1" stop-color="#3d4f7a"/></linearGradient>
+<linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d4f7a"/><stop offset=".55" stop-color="#e7a28c"/><stop offset="1" stop-color="#f6ead2"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3760"/><stop offset=".6" stop-color="#b9708a"/><stop offset="1" stop-color="#f1b48f"/></linearGradient>
+<linearGradient id="day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc6c4"/><stop offset="1" stop-color="#f6ead2"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f5d7a"/><stop offset="1" stop-color="#16263d"/></linearGradient>
+<linearGradient id="beam" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#f2c14e" stop-opacity=".75"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#f2c14e" stop-opacity=".9"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></radialGradient>
+<filter id="cut" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#000" flood-opacity=".28"/></filter>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .10 0"/></filter>
+</defs><rect width="600" height="600" fill="#f6ead2"/>
+<rect y="470" width="600" height="130" fill="#5f8f6a"/>
+<path d="M300 420 C280 340 330 280 300 210" stroke="#1b1d2a" stroke-width="3" fill="none"/>
+<g filter="url(#cut)"><path d="M300 210 C230 210 210 140 220 100 C235 40 365 40 380 100 C390 140 370 210 300 210Z" fill="#e9765b"/><path d="M292 210 L300 222 L308 210Z" fill="#e9765b"/>
+<path d="M200 480 C190 430 230 405 300 405 C370 405 410 430 400 480Z" fill="#9aa3b2"/></g>
+<path d="M250 100 C255 80 270 70 285 68" stroke="#fbf6ee" stroke-width="8" stroke-linecap="round" opacity=".6" fill="none"/><rect width="600" height="600" filter="url(#grain)"/></svg>

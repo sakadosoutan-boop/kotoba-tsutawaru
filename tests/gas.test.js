@@ -79,7 +79,7 @@ t('ディクシット：答えは guess の場面だけ。語り手は答えら�
   const h = g.post({ action: 'host', room: '2A', pin: PIN });
   assert.strictEqual(h.teams[0].p, 4); assert.strictEqual(h.teams[1].g, 2); assert.strictEqual(h.teams[0].h, 'ひとりで待つ');
   assert.strictEqual(h.teams[2], undefined, '取り消した答えは残らない');
-  assert.strictEqual(h.version, '2.0.0');
+  assert.strictEqual(h.version, '2.1.0');
 });
 t('班で1つ：同じ班の別の端末にも、班の答え・語り手の絵・ヒントが見える（ほかの班には見えない）', () => {
   const D = 'studentDDDD4';
@@ -195,5 +195,20 @@ t('画面の配信：読み込み役のページ／貼り付けた Index を使�
   g.files.Index = '<!doctype html><html><head><title>x</title></head><body>' + 'y'.repeat(2000) + '</body></html>';
   const p2 = g.page({});
   assert.match(p2.html, /<head><script>window.KOTOBA_EMBEDDED=true/);
+});
+t('あそびモード（P-xxxx）：暗証番号なしで親機になれる。最初の親機だけ・12台まで・シートに書かない', () => {
+  const rows = g.sheets.get('rooms').data.length, H = 'hostKEY12345', X = 'otherKEY9999';
+  const fp = pub({ mode: 'group', units: [{ name: '1' }, { name: '2' }, { name: '3' }, { name: '4' }] });
+  assert.ok(g.post({ action: 'host', room: 'P-K7QM', pin: H, pub: JSON.stringify(fp) }).ok);
+  assert.strictEqual(g.post({ action: 'host', room: 'P-K7QM', pin: X, op: 'sync' }).error, 'owned');
+  assert.strictEqual(g.post({ action: 'host', room: 'P-K7QM', pin: '' }).error, 'pin');
+  assert.strictEqual(g.post({ action: 'host', room: 'Q-K7QM', pin: H }).error, 'pin', 'P- 以外のルームは暗証番号が要る');
+  for (let i = 0; i < 12; i++) assert.ok(g.post({ action: 'join', room: 'P-K7QM', client: 'freeClient' + String(i).padStart(4, '0'), unit: i % 4, seat: 1 + i }).ok);
+  assert.strictEqual(g.post({ action: 'join', room: 'P-K7QM', client: 'freeClient9999', unit: 0, seat: 12 }).error, 'full');
+  assert.ok(g.post({ action: 'host', room: 'P-K7QM', pin: H, op: 'clear' }).ok);
+  assert.strictEqual(g.sheets.get('rooms').data.length, rows, 'シートに行が増えない');
+  g.props.ALLOW_FREE = '0';
+  assert.strictEqual(g.post({ action: 'host', room: 'P-K7QM', pin: H }).error, 'pin', 'ALLOW_FREE=0 なら使えない');
+  delete g.props.ALLOW_FREE;
 });
 console.log(`gas.test.js: ${n} 件 ok`);

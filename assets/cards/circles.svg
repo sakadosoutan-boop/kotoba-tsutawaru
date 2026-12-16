@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><defs>
+<linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121a31"/><stop offset="1" stop-color="#3d4f7a"/></linearGradient>
+<linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d4f7a"/><stop offset=".55" stop-color="#e7a28c"/><stop offset="1" stop-color="#f6ead2"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3760"/><stop offset=".6" stop-color="#b9708a"/><stop offset="1" stop-color="#f1b48f"/></linearGradient>
+<linearGradient id="day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc6c4"/><stop offset="1" stop-color="#f6ead2"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f5d7a"/><stop offset="1" stop-color="#16263d"/></linearGradient>
+<linearGradient id="beam" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#f2c14e" stop-opacity=".75"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#f2c14e" stop-opacity=".9"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></radialGradient>
+<filter id="cut" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#000" flood-opacity=".28"/></filter>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .10 0"/></filter>
+</defs><rect width="600" height="600" fill="#fbf6ee"/>
+<g style="mix-blend-mode:multiply"><circle cx="240" cy="250" r="150" fill="#e9765b" opacity=".85"/><circle cx="370" cy="270" r="130" fill="#3e9c9b" opacity=".75"/><circle cx="300" cy="380" r="110" fill="#f2c14e" opacity=".8"/></g>
+<circle cx="470" cy="110" r="22" fill="#1b1d2a"/><path d="M60 520 C160 480 260 560 360 520 S520 480 560 520" stroke="#1b1d2a" stroke-width="6" fill="none" stroke-linecap="round"/><rect width="600" height="600" filter="url(#grain)"/></svg>

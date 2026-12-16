@@ -471,6 +471,56 @@ async function groupFlow(browser, base) {
   await scr.context().close();
 }
 
+async function freeFlow(browser, base) {
+  console.log('[あそびモード] 生徒のスマホ（390×844）が親機＋友だち2台');
+  const gas = createGas({ pin: PIN });
+  const { page: host } = await newPage(browser, { width: 390, height: 844 }, 'free', gas);
+  await step('あそびモード：授業で参加した端末から、暗証番号なしで親機になり、友だちが番号で参加して①を遊べる', async () => {
+    /* 授業で QR から参加したことがある端末（GAS の URL を覚えている） */
+    await host.goto(base + '?gas=' + encodeURIComponent(GAS_URL) + '&room=2A#/play');
+    await until(host, () => /休み時間/.test(document.querySelector('#app').textContent));
+    await host.click('.freego a');
+    await until(host, () => Host.S && /^P-[A-Z0-9]{4}$/.test(Host.S.room) && document.querySelector('#conn').classList.contains('ok'));
+    assert.strictEqual(await host.evaluate(() => [Host.S.mode, Host.S.n, Host.S.pin].join()), 'group,4,');
+    assert.strictEqual(await host.evaluate(() => localStorage.getItem('kotoba.host.v1')), null, '授業の記録とは別に置く');
+    await host.shot('1-lobby');
+    const url = await text(host, '#joinurl');
+    assert.match(url, /room=P-/);
+    const ps = [];
+    for (let i = 0; i < 2; i++) {
+      const { page } = await newPage(browser, { width: 360, height: 740 }, 'f' + i, gas);
+      await page.goto(url); await until(page, () => /番号を選ぶ/.test(document.querySelector('#app').textContent));
+      await page.click(`[data-p=unit][data-v="${i}"]`); await page.click('[data-p=dojoin]'); await page.waitForSelector('.me');
+      ps.push(page);
+    }
+    await until(host, () => /参加 2人/.test(document.querySelector('#pcount').textContent));
+    await host.click('#next');
+    await until(host, () => Host.S.phase === 'ito-think'); await noSplash(host);
+    await host.shot('2-ito');
+    await host.click('#next');
+    const vals = [];
+    for (const p of ps) { await until(p, () => !!document.querySelector('[data-p=play]')); await p.click('[data-p=shownum]'); vals.push(Number(await text(p, '#pnum'))); }
+    const order = vals[0] < vals[1] ? [0, 1] : [1, 0];
+    for (const i of order) await ps[i].click('[data-p=play]');
+    await until(host, () => document.querySelectorAll('#seq .card').length === 2);
+    await noSplash(host);
+    await host.shot('3-reveal');
+    /* ほかの端末は、同じルームの親機になれない */
+    const r = gas.post({ action: 'host', room: await host.evaluate(() => Host.S.room), pin: 'intruderKEY1', op: 'sync' });
+    assert.strictEqual(r.error, 'owned');
+    for (const p of ps) { assert.deepStrictEqual(p.errors, []); await p.context().close(); }
+  });
+  await step('あそびモード：ホームの「休み時間にあそぶ」から入れる。授業のスクリーンにもどると授業の設定のまま', async () => {
+    await host.goto(base + '#/');
+    await host.click('#goFree');
+    await until(host, () => Host.free && Host.S && /^P-/.test(Host.S.room));
+    await host.goto(base + '#/screen/setup');
+    await until(host, () => !Host.free && Host.S && !/^P-/.test(Host.S.room));
+  });
+  assert.deepStrictEqual(host.errors, []);
+  await host.context().close();
+}
+
 (async () => {
   const srv = await serve();
   const base = `http://127.0.0.1:${srv.address().port}/index.html`;
@@ -481,6 +531,7 @@ async function groupFlow(browser, base) {
     if (!only || only === 'local') await localFlow(browser, base);
     if (!only || only === 'embed') await embedFlow(browser, base);
     if (!only || only === 'group') await groupFlow(browser, base);
+    if (!only || only === 'free') await freeFlow(browser, base);
     console.log(`e2e.js: ${count} 件 ok（スクリーンショット：tests/screenshots/）`);
   } finally { await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

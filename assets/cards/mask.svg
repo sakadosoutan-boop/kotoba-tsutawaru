@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><defs>
+<linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121a31"/><stop offset="1" stop-color="#3d4f7a"/></linearGradient>
+<linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d4f7a"/><stop offset=".55" stop-color="#e7a28c"/><stop offset="1" stop-color="#f6ead2"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3760"/><stop offset=".6" stop-color="#b9708a"/><stop offset="1" stop-color="#f1b48f"/></linearGradient>
+<linearGradient id="day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc6c4"/><stop offset="1" stop-color="#f6ead2"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f5d7a"/><stop offset="1" stop-color="#16263d"/></linearGradient>
+<linearGradient id="beam" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#f2c14e" stop-opacity=".75"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#f2c14e" stop-opacity=".9"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></radialGradient>
+<filter id="cut" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#000" flood-opacity=".28"/></filter>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .10 0"/></filter>
+</defs><rect width="600" height="600" fill="#7a4f7a"/>
+<circle cx="300" cy="280" r="230" fill="#f2a7a0" opacity=".18"/>
+<g filter="url(#cut)"><path d="M300 110 C400 110 450 190 450 280 C450 400 380 470 300 470 C220 470 150 400 150 280 C150 190 200 110 300 110Z" fill="#fbf6ee"/></g>
+<path d="M300 110 L285 180 L315 230 L290 300 L320 360 L300 470" stroke="#7a4f7a" stroke-width="6" fill="none"/>
+<path d="M210 250 Q240 225 270 250 Q240 262 210 250Z M330 250 Q360 225 390 250 Q360 262 330 250Z" fill="#1b1d2a"/>
+<path d="M250 380 Q300 360 350 380" stroke="#1b1d2a" stroke-width="6" fill="none" stroke-linecap="round"/>
+<path d="M318 230 C350 180 340 120 370 80" stroke="#5f8f6a" stroke-width="7" fill="none"/>
+<path d="M340 150 C360 140 375 150 372 165 C358 168 346 162 340 150Z" fill="#5f8f6a"/>
+<g transform="translate(372 76)"><ellipse cx="0" cy="-16" rx="10" ry="16" fill="#e9765b" transform="rotate(0)"/><ellipse cx="0" cy="-16" rx="10" ry="16" fill="#e9765b" transform="rotate(72)"/><ellipse cx="0" cy="-16" rx="10" ry="16" fill="#e9765b" transform="rotate(144)"/><ellipse cx="0" cy="-16" rx="10" ry="16" fill="#e9765b" transform="rotate(216)"/><ellipse cx="0" cy="-16" rx="10" ry="16" fill="#e9765b" transform="rotate(288)"/><circle r="8" fill="#f2c14e"/></g>
+<rect y="520" width="600" height="80" fill="#1b1d2a" opacity=".6"/><rect width="600" height="600" filter="url(#grain)"/></svg>

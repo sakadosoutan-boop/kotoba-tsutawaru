@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><defs>
+<linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121a31"/><stop offset="1" stop-color="#3d4f7a"/></linearGradient>
+<linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d4f7a"/><stop offset=".55" stop-color="#e7a28c"/><stop offset="1" stop-color="#f6ead2"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3760"/><stop offset=".6" stop-color="#b9708a"/><stop offset="1" stop-color="#f1b48f"/></linearGradient>
+<linearGradient id="day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc6c4"/><stop offset="1" stop-color="#f6ead2"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f5d7a"/><stop offset="1" stop-color="#16263d"/></linearGradient>
+<linearGradient id="beam" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#f2c14e" stop-opacity=".75"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#f2c14e" stop-opacity=".9"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></radialGradient>
+<filter id="cut" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#000" flood-opacity=".28"/></filter>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .10 0"/></filter>
+</defs><rect width="600" height="230" fill="url(#day)"/><rect y="230" width="600" height="370" fill="url(#sea)"/>
+<g filter="url(#cut)"><path d="M250 230 L285 170 L305 195 L330 150 L360 230Z" fill="#fbf6ee"/></g>
+<path d="M240 230 C150 280 140 400 200 500 C240 560 360 570 410 500 C470 410 450 280 370 230Z" fill="#cfe6ec" opacity=".35"/>
+<circle cx="270" cy="350" r="10" fill="#1f2a44" opacity=".5"/><circle cx="350" cy="350" r="10" fill="#1f2a44" opacity=".5"/><path d="M280 430 Q310 450 340 430" stroke="#1f2a44" stroke-width="6" fill="none" opacity=".45" stroke-linecap="round"/>
+<path d="M0 232 Q150 222 300 232 T600 230" stroke="#fbf6ee" stroke-width="3" opacity=".7" fill="none"/>
+<path transform="translate(120 90) scale(1.2)" d="M-12 0 Q-6 -8 0 0 Q6 -8 12 0 Q6 -4 0 2 Q-6 -4 -12 0 Z" fill="#1b1d2a"/><path transform="translate(160 70) scale(0.9)" d="M-12 0 Q-6 -8 0 0 Q6 -8 12 0 Q6 -4 0 2 Q-6 -4 -12 0 Z" fill="#1b1d2a"/><rect width="600" height="600" filter="url(#grain)"/></svg>

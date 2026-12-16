@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><defs>
+<linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121a31"/><stop offset="1" stop-color="#3d4f7a"/></linearGradient>
+<linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d4f7a"/><stop offset=".55" stop-color="#e7a28c"/><stop offset="1" stop-color="#f6ead2"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3760"/><stop offset=".6" stop-color="#b9708a"/><stop offset="1" stop-color="#f1b48f"/></linearGradient>
+<linearGradient id="day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc6c4"/><stop offset="1" stop-color="#f6ead2"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f5d7a"/><stop offset="1" stop-color="#16263d"/></linearGradient>
+<linearGradient id="beam" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#f2c14e" stop-opacity=".75"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#f2c14e" stop-opacity=".9"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></radialGradient>
+<filter id="cut" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#000" flood-opacity=".28"/></filter>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .10 0"/></filter>
+</defs><rect width="600" height="600" fill="#f6ead2"/>
+<g filter="url(#cut)"><circle cx="300" cy="220" r="150" fill="#e9765b"/></g>
+<path d="M300 220 m0 -10 a10 10 0 1 1 -10 10 a25 25 0 1 1 25 25 a45 45 0 1 1 -45 -45 a70 70 0 1 1 70 70 a100 100 0 1 1 -100 -100" stroke="#f2c14e" stroke-width="10" fill="none" stroke-linecap="round"/>
+<g filter="url(#cut)"><path d="M0 380 Q75 360 150 380 T300 380 T450 380 T600 380 V600 H0Z" fill="#3e9c9b"/><path d="M0 422 Q75 402 150 422 T300 422 T450 422 T600 422 V600 H0Z" fill="#2f7f86"/><path d="M0 464 Q75 444 150 464 T300 464 T450 464 T600 464 V600 H0Z" fill="#3d4f7a"/><path d="M0 506 Q75 486 150 506 T300 506 T450 506 T600 506 V600 H0Z" fill="#1f2a44"/><path d="M0 548 Q75 528 150 548 T300 548 T450 548 T600 548 V600 H0Z" fill="#1b1d2a"/></g><rect width="600" height="600" filter="url(#grain)"/></svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><defs>
+<linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121a31"/><stop offset="1" stop-color="#3d4f7a"/></linearGradient>
+<linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d4f7a"/><stop offset=".55" stop-color="#e7a28c"/><stop offset="1" stop-color="#f6ead2"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3760"/><stop offset=".6" stop-color="#b9708a"/><stop offset="1" stop-color="#f1b48f"/></linearGradient>
+<linearGradient id="day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc6c4"/><stop offset="1" stop-color="#f6ead2"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f5d7a"/><stop offset="1" stop-color="#16263d"/></linearGradient>
+<linearGradient id="beam" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#f2c14e" stop-opacity=".75"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#f2c14e" stop-opacity=".9"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></radialGradient>
+<filter id="cut" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#000" flood-opacity=".28"/></filter>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .10 0"/></filter>
+</defs><rect width="600" height="600" fill="url(#dusk)"/>
+<rect y="380" width="600" height="220" fill="#e8cf9a"/>
+<g opacity=".45" fill="#1b1d2a"><path d="M300 470 L120 560 L90 545 Z"/><path d="M300 470 L520 545 L505 575 Z"/></g>
+<g opacity=".55" fill="#1b1d2a"><path transform="translate(95 545) rotate(-28) scale(2.2)" d="M-12 0 Q-6 -8 0 0 Q6 -8 12 0 Q6 -4 0 2 Q-6 -4 -12 0 Z"/>
+<g transform="translate(520 570) rotate(20) scale(1.3)"><circle cx="0" cy="-34" r="9"/><path d="M-9 -24 Q0 -28 9 -24 L11 0 L4 0 L2 -12 L-2 -12 L-4 0 L-11 0 Z"/></g></g>
+<circle cx="300" cy="300" r="60" fill="#f2c14e" opacity=".85"/>
+<g filter="url(#cut)"><g transform="translate(300 470) scale(2.2)" fill="#1b1d2a"><circle cx="0" cy="-34" r="7"/><path d="M-7 -26 Q0 -29 7 -26 L9 0 L3 0 L2 -12 L-2 -12 L-3 0 L-9 0 Z"/></g></g><rect width="600" height="600" filter="url(#grain)"/></svg>

@@ -28,11 +28,12 @@
  *   学校のネットワークで APP_URL が開けないときは、index.html を HTML ファイル「Index」として貼り付ける。
  */
 var APP_URL = 'https://sakadosoutan-boop.github.io/kotoba-tsutawaru/';
-var VERSION = '2.0.0';
+var VERSION = '2.1.0';
 var CFG = {
   CACHE_SEC: 21600,        // CacheService の上限（6時間）
   MAX_PUB: 60000,          // pub の最大バイト数
   MAX_CLIENTS: 120,        // 1ルームに参加できる端末の数
+  FREE_CLIENTS: 12,        // あそびモード（P- で始まるルーム）に参加できる端末の数
   MAX_LEN: 30,             // ことば・ヒントの最大文字数
   TEXT_INTERVAL_SEC: 2,    // ことば・ヒントの連投間隔
   PIN_FAIL_LIMIT: 10,
@@ -124,6 +125,12 @@ function room_(p) {
   var c = String(p.room || '').trim().toUpperCase();
   if (!/^[A-Z0-9_-]{1,16}$/.test(c)) fail_('room');
   return c;
+}
+/* あそびモード：生徒が休み時間に、自分の端末を親機にして遊ぶルーム（P-xxxx）。暗証番号は要らない。
+   最初に親機になった端末（pin に乱数の端末の識別子を送る）だけが、そのルームの親機になれる。
+   スクリプト プロパティ ALLOW_FREE を 0 にすると使えない。シートには書かない */
+function isFree_(room) {
+  return /^P-[A-Z0-9]{4,8}$/.test(room) && String(PropertiesService.getScriptProperties().getProperty('ALLOW_FREE') || '1') !== '0';
 }
 function client_(p) {
   var c = String(p.client || '');
@@ -291,7 +298,7 @@ function join_(p) {
     var meta = b.meta, units = nUnits_(b.pub);
     var u = int_(p.unit, 0, Math.max(0, units - 1)), s = int_(p.seat, 1, 12);
     var ix = meta.ix || (meta.ix = []);
-    if (ix.indexOf(cl) < 0 && ix.length >= CFG.MAX_CLIENTS) fail_('full');
+    if (ix.indexOf(cl) < 0 && ix.length >= (isFree_(room) ? CFG.FREE_CLIENTS : CFG.MAX_CLIENTS)) fail_('full');
     var c = ix.length ? cache_().getAll(ix.map(function (k) { return kSub_(room, k); })) : {}, taken = false, old = null;
     ix.forEach(function (k) {
       var r = parse_(c[kSub_(room, k)], null);
@@ -369,12 +376,19 @@ function act_(p) {
 /* ---------------- スクリーン（先生）：暗証番号つき ---------------- */
 /* op: sync（pub を送り、生徒の操作を受け取る）／clear（生徒の操作を消す。参加はそのまま。fields で項目を選べる）／reset（参加も消す） */
 function host_(p) {
-  var room = room_(p);
-  var pin = PropertiesService.getScriptProperties().getProperty('TEACHER_PIN');
-  if (!pin) fail_('nopin');
-  var fk = 'pf', fails = Number(cache_().get(fk) || 0);
-  if (fails >= CFG.PIN_FAIL_LIMIT) fail_('locked');
-  if (String(p.pin || '') !== String(pin)) { cache_().put(fk, String(fails + 1), CFG.PIN_LOCK_SEC); fail_('pin'); }
+  var room = room_(p), free = isFree_(room);
+  if (free) {
+    var key = String(p.pin || ''), own = cache_().get('own:' + room);
+    if (!/^[A-Za-z0-9]{8,40}$/.test(key)) fail_('pin');
+    if (own && own !== key) fail_('owned');
+    cache_().put('own:' + room, key, CFG.CACHE_SEC);
+  } else {
+    var pin = PropertiesService.getScriptProperties().getProperty('TEACHER_PIN');
+    if (!pin) fail_('nopin');
+    var fk = 'pf', fails = Number(cache_().get(fk) || 0);
+    if (fails >= CFG.PIN_FAIL_LIMIT) fail_('locked');
+    if (String(p.pin || '') !== String(pin)) { cache_().put(fk, String(fails + 1), CFG.PIN_LOCK_SEC); fail_('pin'); }
+  }
   var op = String(p.op || 'sync');
   var pubText = p.pub == null ? null : (typeof p.pub === 'string' ? p.pub : JSON.stringify(p.pub));
   if (pubText != null && pubText.length > CFG.MAX_PUB) fail_('large');
@@ -402,7 +416,7 @@ function host_(p) {
   }
   var all = readAll_(room, b), sv = sig_(b.meta, all);
   /* シートの控え：変わったときに、20秒に1回まで */
-  if (force || (cache_().get('md:' + room) && !cache_().get('mt:' + room))) { try { mirror_(room, b, all); } catch (err) { console.error(err); } }
+  if (!free && (force || (cache_().get('md:' + room) && !cache_().get('mt:' + room)))) { try { mirror_(room, b, all); } catch (err) { console.error(err); } }
   var res = { ok: true, version: VERSION, ver: b.pub ? b.pub.ver : 0, sver: sv, time: Date.now() };
   if (String(p.since || '') !== sv) { res.subs = all.subs; res.teams = all.teams; }
   return res;

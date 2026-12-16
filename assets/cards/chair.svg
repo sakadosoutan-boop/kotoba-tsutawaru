@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><defs>
+<linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121a31"/><stop offset="1" stop-color="#3d4f7a"/></linearGradient>
+<linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d4f7a"/><stop offset=".55" stop-color="#e7a28c"/><stop offset="1" stop-color="#f6ead2"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3760"/><stop offset=".6" stop-color="#b9708a"/><stop offset="1" stop-color="#f1b48f"/></linearGradient>
+<linearGradient id="day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc6c4"/><stop offset="1" stop-color="#f6ead2"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f5d7a"/><stop offset="1" stop-color="#16263d"/></linearGradient>
+<linearGradient id="beam" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#f2c14e" stop-opacity=".75"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#f2c14e" stop-opacity=".9"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></radialGradient>
+<filter id="cut" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#000" flood-opacity=".28"/></filter>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .10 0"/></filter>
+</defs><rect width="600" height="600" fill="url(#dusk)"/>
+<circle cx="300" cy="380" r="70" fill="#f2c14e" opacity=".9"/>
+<rect y="380" width="600" height="110" fill="url(#sea)"/>
+<path d="M230 400 H370 M250 420 H350 M270 440 H330" stroke="#f2c14e" stroke-width="4" opacity=".6"/>
+<rect y="480" width="600" height="120" fill="#1b1d2a"/>
+<g filter="url(#cut)" fill="#6b4636"><rect x="276" y="392" width="9" height="70"/><rect x="335" y="392" width="9" height="70"/>
+<rect x="258" y="270" width="104" height="112" rx="8"/><rect x="272" y="284" width="76" height="30" rx="4" fill="#8a5d47"/><rect x="272" y="322" width="76" height="30" rx="4" fill="#8a5d47"/>
+<path d="M250 382 H370 L362 404 H258Z"/><rect x="258" y="400" width="11" height="84"/><rect x="351" y="400" width="11" height="84"/></g><rect width="600" height="600" filter="url(#grain)"/></svg>
