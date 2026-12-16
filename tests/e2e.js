@@ -302,7 +302,7 @@ async function syncedFlow(browser, base) {
 
 async function localFlow(browser, base) {
   console.log('[この端末だけ（GAS なし）] スクリーン 1366×768・タブ2つ');
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, locale: 'ja-JP' });
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, locale: 'ja-JP', acceptDownloads: true });
   const scr = await ctx.newPage(); scr.errors = []; scr.on('pageerror', e => scr.errors.push(e.message));
   await step('GAS なしでも、スクリーンだけで手入力で遊べる', async () => {
     await scr.goto(base + '#/screen/setup');
@@ -346,6 +346,41 @@ async function localFlow(browser, base) {
     await scr.waitForTimeout(400);
     await scr.click('#next');
     await until(scr, () => Host.S.dx.n === 2 && Host.S.phase === 'dx-guess' && Host.S.dx.st === 1);
+  });
+  await step('タイマー：場面が始まると既定の時間（答える30秒・準備3分）で自動で動き、答え合わせで止まる', async () => {
+    assert.deepStrictEqual(await scr.evaluate(() => [Host.S.timer.run, Math.round(Host.tLeft())]), [true, 30]);
+    await scr.evaluate(() => Host.act('dprep'));
+    await until(scr, () => Host.S.timer.run && Math.round(Host.tLeft()) === 180);
+    await scr.evaluate(() => { FX.skip(); Host.act('dst', '1'); Host.act('dph', 'dx-reveal'); });
+    await until(scr, () => Host.S.phase === 'dx-reveal' && !Host.S.timer.run);
+  });
+  await step('ゲームの選択：「①だけ」で②のタブが消え、①の最後の回のあとは③へ。回数は設定どおり', async () => {
+    await scr.evaluate(() => { Host.act('games', 'ito'); Host.S.itoN = 1; Host.changed(); });
+    await until(scr, () => ![...document.querySelectorAll('#tabs a')].some(a => /ちょうどよく/.test(a.textContent)));
+    await scr.click('#tabs a[href="#/screen/ito"]');
+    await until(scr, () => Host.S.phase === 'ito-think' && Host.S.timer.run && Math.round(Host.tLeft()) === 60);
+    await noSplash(scr);
+    await scr.evaluate(() => { Host.act('irv', '-1'); Host.S.ito.man[Host.S.ito.round + ':-1'] = [{ v: 12, s: 1, u: 0, t: 1 }, { v: 40, s: 2, u: 0, t: 2 }]; Host.changed(); Host.act('iok'); });
+    await until(scr, () => /③ 結果発表へ/.test(document.querySelector('#next').textContent));
+  });
+  await step('ことばの物差し：画像（PNG）で保存。「新しいゲーム」にしても、クラスの記録として残る', async () => {
+    await scr.evaluate(() => { const h = Host.S.hist.ito; h[1] = { tp: 9, items: { 0: [{ v: 12, w: 'ちょっとだけ', u: 0 }, { v: 88, w: 'とても長いことばでも切れずに折り返して表示される', u: 0 }] } }; Host.archive(1); Host.S.rview = 'ruler'; Host.changed(); });
+    await scr.click('#tabs a[href="#/screen/result"]');
+    await noSplash(scr);
+    await scr.evaluate(() => { Host.S.rview = 'ruler'; Host.changed(); });
+    await until(scr, () => /ちょっとだけ/.test(document.querySelector('#app').textContent));
+    const [dl] = await Promise.all([scr.waitForEvent('download'), scr.click('[data-a=rpng]')]);
+    assert.match(dl.suggestedFilename(), /^kotoba-ruler-.+\.png$/);
+    const png = require('fs').readFileSync(await dl.path());
+    assert.strictEqual(png.slice(1, 4).toString(), 'PNG'); assert.ok(png.length > 20000, 'PNG の大きさ ' + png.length);
+    await scr.click('.pngv button');
+    await scr.evaluate(() => { Host.act('reset'); Host.act('reset'); Host.S.rview = 'ruler'; Host.changed(); });
+    assert.strictEqual(await scr.evaluate(() => Object.keys(Host.S.hist.ito).length), 0);
+    const opts = await scr.$$eval('#rsel option', o => o.map(x => x.value).filter(Boolean));
+    assert.ok(opts.length >= 1, '過去の記録が選べる');
+    await scr.selectOption('#rsel', opts[opts.length - 1]);
+    await until(scr, () => /切れずに折り返して/.test(document.querySelector('#app').textContent));
+    await scr.screenshot({ path: path.join(SHOTS, 'local-8b-ruler-archive.png') });
   });
   assert.deepStrictEqual(scr.errors, []);
   await ctx.close();
